@@ -112,7 +112,7 @@ var en = {
   "conflict.remote": "Remote wins",
   "conflict.ask": "Ask",
   "deletions.name": "Ask before large deletions",
-  "deletions.desc": "A sync that would delete this many files on one side, or a quarter of them, pauses and asks first. Renamed and moved files don't count.",
+  "deletions.desc": "Ask at this file count, except when one entire folder disappears and its copies are unchanged. Always ask for a quarter or more of tracked files (minimum 10). Moves and renames don't count.",
   "deletions.files": "{count} files",
   "interval.name": "Auto-sync interval",
   "interval.desc": "How often to check Yandex Disk for changes. The check itself is a single request, so short intervals are cheap \u2014 but a change found on a large vault still takes a full scan to apply. Edits you make here sync 5 seconds after you stop typing, regardless of this setting.",
@@ -334,7 +334,7 @@ var ru = {
   "conflict.remote": "\u041F\u043E\u0431\u0435\u0436\u0434\u0430\u0435\u0442 \u0441 \u0414\u0438\u0441\u043A\u0430",
   "conflict.ask": "\u0421\u043F\u0440\u0430\u0448\u0438\u0432\u0430\u0442\u044C",
   "deletions.name": "\u0421\u043F\u0440\u0430\u0448\u0438\u0432\u0430\u0442\u044C \u043F\u0435\u0440\u0435\u0434 \u043C\u0430\u0441\u0441\u043E\u0432\u044B\u043C \u0443\u0434\u0430\u043B\u0435\u043D\u0438\u0435\u043C",
-  "deletions.desc": "\u0421\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0430\u0446\u0438\u044F, \u043A\u043E\u0442\u043E\u0440\u0430\u044F \u0443\u0434\u0430\u043B\u0438\u043B\u0430 \u0431\u044B \u0441\u0442\u043E\u043B\u044C\u043A\u043E \u0444\u0430\u0439\u043B\u043E\u0432 \u043D\u0430 \u043E\u0434\u043D\u043E\u0439 \u0441\u0442\u043E\u0440\u043E\u043D\u0435 \u0438\u043B\u0438 \u0447\u0435\u0442\u0432\u0435\u0440\u0442\u044C \u043E\u0442 \u043D\u0438\u0445, \u043E\u0441\u0442\u0430\u043D\u0430\u0432\u043B\u0438\u0432\u0430\u0435\u0442\u0441\u044F \u0438 \u0441\u043D\u0430\u0447\u0430\u043B\u0430 \u0441\u043F\u0440\u0430\u0448\u0438\u0432\u0430\u0435\u0442. \u041F\u0435\u0440\u0435\u0438\u043C\u0435\u043D\u043E\u0432\u0430\u043D\u043D\u044B\u0435 \u0438 \u043F\u0435\u0440\u0435\u043C\u0435\u0449\u0451\u043D\u043D\u044B\u0435 \u0444\u0430\u0439\u043B\u044B \u043D\u0435 \u0441\u0447\u0438\u0442\u0430\u044E\u0442\u0441\u044F.",
+  "deletions.desc": "\u0421\u043F\u0440\u0430\u0448\u0438\u0432\u0430\u0442\u044C \u043F\u0440\u0438 \u0442\u0430\u043A\u043E\u043C \u043A\u043E\u043B\u0438\u0447\u0435\u0441\u0442\u0432\u0435 \u0444\u0430\u0439\u043B\u043E\u0432, \u043A\u0440\u043E\u043C\u0435 \u0441\u043B\u0443\u0447\u0430\u044F, \u043A\u043E\u0433\u0434\u0430 \u0438\u0441\u0447\u0435\u0437\u043B\u0430 \u043E\u0434\u043D\u0430 \u043F\u0430\u043F\u043A\u0430 \u0446\u0435\u043B\u0438\u043A\u043E\u043C, \u0430 \u0435\u0451 \u043A\u043E\u043F\u0438\u0438 \u043D\u0435 \u043C\u0435\u043D\u044F\u043B\u0438\u0441\u044C. \u041F\u0440\u0438 \u0443\u0434\u0430\u043B\u0435\u043D\u0438\u0438 \u043E\u0442 \u0447\u0435\u0442\u0432\u0435\u0440\u0442\u0438 \u0444\u0430\u0439\u043B\u043E\u0432 (\u043C\u0438\u043D\u0438\u043C\u0443\u043C 10) \u0441\u043F\u0440\u0430\u0448\u0438\u0432\u0430\u0442\u044C \u0432\u0441\u0435\u0433\u0434\u0430. \u041F\u0435\u0440\u0435\u043C\u0435\u0449\u0435\u043D\u0438\u044F \u0438 \u043F\u0435\u0440\u0435\u0438\u043C\u0435\u043D\u043E\u0432\u0430\u043D\u0438\u044F \u043D\u0435 \u0443\u0447\u0438\u0442\u044B\u0432\u0430\u044E\u0442\u0441\u044F.",
   "deletions.files": "{count} \u0444\u0430\u0439\u043B\u043E\u0432",
   "interval.name": "\u0418\u043D\u0442\u0435\u0440\u0432\u0430\u043B \u0430\u0432\u0442\u043E\u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0430\u0446\u0438\u0438",
   "interval.desc": "\u041A\u0430\u043A \u0447\u0430\u0441\u0442\u043E \u043F\u0440\u043E\u0432\u0435\u0440\u044F\u0442\u044C \u042F\u043D\u0434\u0435\u043A\u0441 \u0414\u0438\u0441\u043A \u043D\u0430 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u044F. \u0421\u0430\u043C\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u2014 \u043E\u0434\u0438\u043D \u0437\u0430\u043F\u0440\u043E\u0441, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u043A\u043E\u0440\u043E\u0442\u043A\u0438\u0435 \u0438\u043D\u0442\u0435\u0440\u0432\u0430\u043B\u044B \u0434\u0451\u0448\u0435\u0432\u044B, \u043D\u043E \u043D\u0430\u0439\u0434\u0435\u043D\u043D\u043E\u0435 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 \u0432 \u0431\u043E\u043B\u044C\u0448\u043E\u043C \u0445\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435 \u0432\u0441\u0451 \u0440\u0430\u0432\u043D\u043E \u0442\u0440\u0435\u0431\u0443\u0435\u0442 \u043F\u043E\u043B\u043D\u043E\u0433\u043E \u043E\u0431\u0445\u043E\u0434\u0430. \u041F\u0440\u0430\u0432\u043A\u0438, \u0441\u0434\u0435\u043B\u0430\u043D\u043D\u044B\u0435 \u0437\u0434\u0435\u0441\u044C, \u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0438\u0440\u0443\u044E\u0442\u0441\u044F \u0447\u0435\u0440\u0435\u0437 5 \u0441\u0435\u043A\u0443\u043D\u0434 \u043F\u043E\u0441\u043B\u0435 \u0442\u043E\u0433\u043E, \u043A\u0430\u043A \u0432\u044B \u043F\u0435\u0440\u0435\u0441\u0442\u0430\u043B\u0438 \u043F\u0435\u0447\u0430\u0442\u0430\u0442\u044C, \u043D\u0435\u0437\u0430\u0432\u0438\u0441\u0438\u043C\u043E \u043E\u0442 \u044D\u0442\u043E\u0439 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438.",
@@ -1117,7 +1117,37 @@ var PluginSync = class {
     const data = await this.disk.downloadFile(path);
     return crypto.subtle.decrypt({ name: "AES-GCM", iv: data.slice(0, 12), additionalData: encoder.encode(path) }, key, data.slice(12));
   }
-  async inventory() {
+  // Separate encrypted batches so concurrent devices never overwrite approvals.
+  // Older clients only enumerate .rev and ignore these files.
+  async shareDeletionApproval(files) {
+    const secret = this.app.secretStorage.getSecret(this.secret);
+    if (!secret || !files.length)
+      return;
+    const batch = { approvedAt: Date.now(), files };
+    await this.seal(
+      await this.key(secret),
+      crypto.randomUUID() + ".approval",
+      encoder.encode(JSON.stringify(batch)).buffer
+    );
+  }
+  async approvedRemovals(since, candidates) {
+    const approved = /* @__PURE__ */ new Set();
+    const secret = this.app.secretStorage.getSecret(this.secret);
+    if (!secret || !since || !candidates.size)
+      return approved;
+    const key = await this.key(secret);
+    for (const name of await this.inventory(".approval")) {
+      const batch = JSON.parse(decoder.decode(await this.open(key, name)));
+      if (!Number.isSafeInteger(batch.approvedAt) || batch.approvedAt <= since || batch.approvedAt > Date.now() || !Array.isArray(batch.files))
+        continue;
+      for (const [path, hash] of batch.files) {
+        if (hash && candidates.get(path) === hash)
+          approved.add(path);
+      }
+    }
+    return approved;
+  }
+  async inventory(suffix = ".rev") {
     const names = [];
     let offset = 0;
     try {
@@ -1126,7 +1156,7 @@ var PluginSync = class {
         if (!page || !Number.isInteger(page.total) || !page.items.length && offset < page.total)
           throw Error("Incomplete config listing");
         for (const item of page.items) {
-          if (item.name.endsWith(".rev") && uuid.test(item.name.slice(0, -4)))
+          if (item.name.endsWith(suffix) && uuid.test(item.name.slice(0, -suffix.length)))
             names.push(item.name);
         }
         offset += page.items.length;
@@ -1468,14 +1498,39 @@ function findMassDeletions(plan, guard) {
   }
   const found = [];
   const here = unexplained(goneHere, (item) => item.remoteRecord, appearedHere);
-  if (exceeds(here.length, guard.trackedLocal, guard.threshold)) {
+  if (needsReview(plan, here, guard.trackedLocal, guard.threshold)) {
     found.push({ side: "local", paths: here, tracked: guard.trackedLocal });
   }
   const there = unexplained(goneThere, (item) => item.localRecord, appearedThere);
-  if (exceeds(there.length, guard.trackedRemote, guard.threshold)) {
+  if (needsReview(plan, there, guard.trackedRemote, guard.threshold)) {
     found.push({ side: "remote", paths: there, tracked: guard.trackedRemote });
   }
   return found;
+}
+function needsReview(plan, paths, tracked, threshold) {
+  var _a, _b, _c, _d;
+  if (!exceeds(paths.length, tracked, threshold))
+    return false;
+  if (paths.length >= tracked * DELETE_GUARD_SHARE)
+    return true;
+  const parts = paths[0].split("/");
+  parts.pop();
+  while (parts.length && !paths.every((path) => path.startsWith(parts.join("/") + "/")))
+    parts.pop();
+  if (!parts.length || !parts[0])
+    return true;
+  const folder = parts.join("/") + "/";
+  const deleted = new Set(paths);
+  for (const item of plan) {
+    if (!item.path.startsWith(folder))
+      continue;
+    if (!deleted.has(item.path) || item.localRecord && item.remoteRecord)
+      return true;
+    const hash = (_b = (_a = item.localRecord) != null ? _a : item.remoteRecord) == null ? void 0 : _b.md5;
+    if (!hash || ((_c = item.prevLocalRecord) == null ? void 0 : _c.md5) !== hash || ((_d = item.prevRemoteRecord) == null ? void 0 : _d.md5) !== hash)
+      return true;
+  }
+  return false;
 }
 function exceeds(deletions, tracked, threshold) {
   if (deletions < DELETE_GUARD_FLOOR)
@@ -1712,6 +1767,7 @@ var SyncEngine = class {
       this.urgent.add(path);
   }
   async run(directionOverride, hooks = {}) {
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i;
     this.aborted = false;
     this.halt = null;
     this.failureStreak = 0;
@@ -1803,6 +1859,24 @@ var SyncEngine = class {
         approved: hooks.approvedDeletions
       };
       let massDeletions = findMassDeletions(plan, guard);
+      const remoteBatch = massDeletions.find((d) => d.side === "remote");
+      if (remoteBatch && hooks.deletionApprovals) {
+        const candidates = /* @__PURE__ */ new Map();
+        for (const path of remoteBatch.paths) {
+          const hash = (_a = localSnapshot[path]) == null ? void 0 : _a.md5;
+          if (hash && hash === ((_b = localPrev[path]) == null ? void 0 : _b.md5) && hash === ((_c = remotePrev[path]) == null ? void 0 : _c.md5)) {
+            candidates.set(path, hash);
+          }
+        }
+        const approved = await hooks.deletionApprovals.approvedRemovals(prevState.lastSyncTime, candidates);
+        if (remoteBatch.paths.every((path) => approved.has(path))) {
+          guard.approved = {
+            local: (_e = (_d = guard.approved) == null ? void 0 : _d.local) != null ? _e : /* @__PURE__ */ new Set(),
+            remote: /* @__PURE__ */ new Set([...(_g = (_f = guard.approved) == null ? void 0 : _f.remote) != null ? _g : [], ...approved])
+          };
+          massDeletions = findMassDeletions(plan, guard);
+        }
+      }
       if (massDeletions.length > 0) {
         return this.blocked(stats, { kind: "mass-delete", deletions: massDeletions });
       }
@@ -1815,6 +1889,15 @@ var SyncEngine = class {
       massDeletions = findMassDeletions(plan, guard);
       if (massDeletions.length > 0) {
         return this.blocked(stats, { kind: "mass-delete", deletions: massDeletions });
+      }
+      if (((_h = hooks.approvedDeletions) == null ? void 0 : _h.local.size) && hooks.deletionApprovals) {
+        const files = [];
+        for (const item of plan) {
+          if (item.action === "delete_remote" /* DeleteRemote */ && ((_i = item.remoteRecord) == null ? void 0 : _i.md5) && hooks.approvedDeletions.local.has(item.path)) {
+            files.push([item.path, item.remoteRecord.md5]);
+          }
+        }
+        await hooks.deletionApprovals.shareDeletionApproval(files);
       }
       const completed = /* @__PURE__ */ new Set();
       await this.executePlan(plan, completed, stats, localSnapshot, remoteSnapshot, hooks, direction);
@@ -2149,6 +2232,10 @@ var SyncEngine = class {
         delete localSnapshot[item.path];
         return true;
       case "delete_local" /* DeleteLocal */:
+        if (this.hasLocalFileChanged(item)) {
+          stats.skipped++;
+          return false;
+        }
         await this.executeDeleteLocal(item, hooks);
         stats.deleted++;
         delete localSnapshot[item.path];
@@ -3737,6 +3824,7 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
      * finds the same problem — or, if it has gone, has no reason to stop.
      */
     this.pause = null;
+    this.lastPausedConfigCheck = 0;
     this.pauseNotice = null;
     this.pauseNoticeAt = 0;
     this.pauseModal = null;
@@ -4003,7 +4091,7 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
     void this.runSync();
   }
   async reviewPlugins(row, action, key) {
-    if (!this.hasToken || this.syncInProgress || this.pause || !this.app.workspace.layoutReady || this.settings.syncDirection !== "bidirectional" /* Bidirectional */)
+    if (!this.hasToken || this.syncInProgress || this.pause && this.pause.block.kind !== "mass-delete" || !this.app.workspace.layoutReady || this.settings.syncDirection !== "bidirectional" /* Bidirectional */)
       throw Error(t("plugins.unavailable"));
     this.syncInProgress = true;
     try {
@@ -4030,14 +4118,17 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
   async autoSyncTick() {
     if (!this.hasToken)
       return;
-    if (this.pause) {
-      this.remindPause();
-      return;
-    }
     if (this.autoTickInFlight || this.syncInProgress)
       return;
     this.autoTickInFlight = true;
     try {
+      if (this.pause) {
+        this.remindPause();
+        if (this.pause.block.kind === "mass-delete") {
+          await this.checkConfig(Date.now() - this.lastPausedConfigCheck >= AUTO_FULL_SYNC_MS);
+        }
+        return;
+      }
       if (this.pendingLocalChange) {
         await this.runSync(void 0, "auto");
         return;
@@ -4049,15 +4140,7 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
       }
       const probe = await this.probeRemote();
       if (probe === "unchanged") {
-        if (this.settings.syncDirection === "bidirectional" /* Bidirectional */ && !this.syncInProgress) {
-          try {
-            if (this.pluginError || await this.pluginSync.dirty())
-              await this.reviewPlugins();
-          } catch (e) {
-            this.pluginError = true;
-            this.renderStatusBar();
-          }
-        }
+        await this.checkConfig(false);
         return;
       }
       if (probe === "unknown" && sinceFullSync < NO_REVISION_MIN_INTERVAL_MS)
@@ -4065,6 +4148,20 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
       await this.runSync(void 0, "auto", false);
     } finally {
       this.autoTickInFlight = false;
+    }
+  }
+  async checkConfig(force) {
+    if (this.settings.syncDirection !== "bidirectional" /* Bidirectional */ || this.syncInProgress || !this.pluginSync.ready)
+      return;
+    try {
+      if (force || this.pluginError || await this.pluginSync.dirty()) {
+        await this.reviewPlugins();
+        if (this.pause)
+          this.lastPausedConfigCheck = Date.now();
+      }
+    } catch (e) {
+      this.pluginError = true;
+      this.renderStatusBar();
     }
   }
   /**
@@ -4158,6 +4255,7 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
         onFileWritten: (path) => this.noteSelfWrite(path),
         checkStorage: () => this.vaultStorageAvailable(),
         approvedDeletions: decision == null ? void 0 : decision.approve,
+        deletionApprovals: this.pluginSync,
         restorePaths: decision == null ? void 0 : decision.restore,
         rehashLocal: full
       });
@@ -4243,6 +4341,7 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
   }
   /** Puts syncing on hold and says so. */
   enterPause(pause, openReview) {
+    this.lastPausedConfigCheck = 0;
     this.pause = pause;
     this.refreshQueue();
     this.updateStatusBar("paused");

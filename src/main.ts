@@ -133,6 +133,7 @@ export default class YaDiskSyncPlugin extends Plugin {
 	 * finds the same problem — or, if it has gone, has no reason to stop.
 	 */
 	private pause: SyncPause | null = null;
+	private lastPausedConfigCheck = 0;
 	private pauseNotice: Notice | null = null;
 	private pauseNoticeAt = 0;
 	private pauseModal: PauseModal | null = null;
@@ -449,7 +450,7 @@ export default class YaDiskSyncPlugin extends Plugin {
 	}
 
 	async reviewPlugins(row?: PluginRow, action?: Choice, key?: string): Promise<void> {
-		if (!this.hasToken || this.syncInProgress || this.pause || !this.app.workspace.layoutReady ||
+		if (!this.hasToken || this.syncInProgress || (this.pause && this.pause.block.kind !== "mass-delete") || !this.app.workspace.layoutReady ||
 			this.settings.syncDirection !== SyncDirection.Bidirectional) throw Error(t("plugins.unavailable"));
 		this.syncInProgress = true;
 		try {
@@ -475,18 +476,21 @@ export default class YaDiskSyncPlugin extends Plugin {
 	 */
 	private async autoSyncTick(): Promise<void> {
 		if (!this.hasToken) return;
-		// A sync on hold would only stop at the same place again; it goes on
-		// from the review. Not even the revision is worth asking for.
-		if (this.pause) {
-			this.remindPause();
-			return;
-		}
 		// No quiet period is needed after a sync: the revision probe below was
 		// refreshed by that sync, so it will simply report nothing changed.
 		if (this.autoTickInFlight || this.syncInProgress) return;
 
 		this.autoTickInFlight = true;
 		try {
+			// A deletion review freezes notes only. Keep the independent
+			// configuration history moving without advancing the note revision.
+			if (this.pause) {
+				this.remindPause();
+				if (this.pause.block.kind === "mass-delete") {
+					await this.checkConfig(Date.now() - this.lastPausedConfigCheck >= AUTO_FULL_SYNC_MS);
+				}
+				return;
+			}
 			// The revision only ever reflects the remote side, so it can never
 			// report an edit made here. Without this a local change that the
 			// debounce missed would wait forever.
@@ -503,14 +507,7 @@ export default class YaDiskSyncPlugin extends Plugin {
 
 			const probe = await this.probeRemote();
 			if (probe === "unchanged") {
-				if (this.settings.syncDirection === SyncDirection.Bidirectional && !this.syncInProgress) {
-					try {
-						if (this.pluginError || await this.pluginSync.dirty()) await this.reviewPlugins();
-					} catch {
-						this.pluginError = true;
-						this.renderStatusBar();
-					}
-				}
+				await this.checkConfig(false);
 				return;
 			}
 
@@ -521,6 +518,19 @@ export default class YaDiskSyncPlugin extends Plugin {
 			await this.runSync(undefined, "auto", false);
 		} finally {
 			this.autoTickInFlight = false;
+		}
+	}
+
+	private async checkConfig(force: boolean): Promise<void> {
+		if (this.settings.syncDirection !== SyncDirection.Bidirectional || this.syncInProgress || !this.pluginSync.ready) return;
+		try {
+			if (force || this.pluginError || await this.pluginSync.dirty()) {
+				await this.reviewPlugins();
+				if (this.pause) this.lastPausedConfigCheck = Date.now();
+			}
+		} catch {
+			this.pluginError = true;
+			this.renderStatusBar();
 		}
 	}
 
@@ -642,6 +652,7 @@ export default class YaDiskSyncPlugin extends Plugin {
 				onFileWritten: (path) => this.noteSelfWrite(path),
 				checkStorage: () => this.vaultStorageAvailable(),
 				approvedDeletions: decision?.approve,
+				deletionApprovals: this.pluginSync,
 				restorePaths: decision?.restore,
 				rehashLocal: full,
 			});
@@ -741,6 +752,7 @@ export default class YaDiskSyncPlugin extends Plugin {
 
 	/** Puts syncing on hold and says so. */
 	private enterPause(pause: SyncPause, openReview: boolean): void {
+		this.lastPausedConfigCheck = 0;
 		this.pause = pause;
 		this.refreshQueue();
 		this.updateStatusBar("paused");

@@ -57,7 +57,7 @@ const en = {
 	"conflict.ask": "Ask",
 	"deletions.name": "Ask before large deletions",
 	"deletions.desc":
-		"A sync that would delete this many files on one side, or a quarter of them, pauses and asks first. Renamed and moved files don't count.",
+		"Ask at this file count, except when one entire folder disappears and its copies are unchanged. Always ask for a quarter or more of tracked files (minimum 10). Moves and renames don't count.",
 	"deletions.files": "{count} files",
 	"interval.name": "Auto-sync interval",
 	"interval.desc":
@@ -302,7 +302,7 @@ const ru: Record<MessageKey, string> = {
 	"conflict.ask": "Спрашивать",
 	"deletions.name": "Спрашивать перед массовым удалением",
 	"deletions.desc":
-		"Синхронизация, которая удалила бы столько файлов на одной стороне или четверть от них, останавливается и сначала спрашивает. Переименованные и перемещённые файлы не считаются.",
+		"Спрашивать при таком количестве файлов, кроме случая, когда исчезла одна папка целиком, а её копии не менялись. При удалении от четверти файлов (минимум 10) спрашивать всегда. Перемещения и переименования не учитываются.",
 	"deletions.files": "{count} файлов",
 	"interval.name": "Интервал автосинхронизации",
 	"interval.desc":

@@ -1,6 +1,6 @@
 {
 	"name": "cortex-yadisk-sync",
-	"version": "0.3.0",
+	"version": "0.3.2",
 	"description": "Cortex Sync pilot for Obsidian and Yandex Disk",
 	"main": "main.js",
 	"scripts": {

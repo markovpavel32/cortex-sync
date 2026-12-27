@@ -7,7 +7,7 @@ export const DELETE_GUARD_FLOOR = 10;
 export const DELETE_GUARD_SHARE = 0.25;
 
 export interface DeletionGuard {
-	/** Deletions on one side that always need confirmation — the setting. */
+	/** File threshold for scattered or partial deletions. */
 	threshold: number;
 	/** Files each side had at the last sync. */
 	trackedLocal: number;
@@ -52,19 +52,41 @@ export function findMassDeletions(plan: SyncPlanItem[], guard: DeletionGuard): M
 	// file used to be: the other side may have changed it since, and moving
 	// the old version elsewhere does not preserve that change.
 	const here = unexplained(goneHere, (item) => item.remoteRecord, appearedHere);
-	if (exceeds(here.length, guard.trackedLocal, guard.threshold)) {
+	if (needsReview(plan, here, guard.trackedLocal, guard.threshold)) {
 		found.push({ side: "local", paths: here, tracked: guard.trackedLocal });
 	}
 
 	const there = unexplained(goneThere, (item) => item.localRecord, appearedThere);
-	if (exceeds(there.length, guard.trackedRemote, guard.threshold)) {
+	if (needsReview(plan, there, guard.trackedRemote, guard.threshold)) {
 		found.push({ side: "remote", paths: there, tracked: guard.trackedRemote });
 	}
 
 	return found;
 }
 
-/** Whether this many deletions from a side of this size is worth asking about. */
+// The plan includes unchanged paths too. Only exempt a complete subtree whose
+// surviving files still match both previous snapshots. Never exempt the root.
+function needsReview(plan: SyncPlanItem[], paths: string[], tracked: number, threshold: number): boolean {
+	if (!exceeds(paths.length, tracked, threshold)) return false;
+	if (paths.length >= tracked * DELETE_GUARD_SHARE) return true;
+
+	const parts = paths[0].split("/");
+	parts.pop();
+	while (parts.length && !paths.every(path => path.startsWith(parts.join("/") + "/"))) parts.pop();
+	if (!parts.length || !parts[0]) return true;
+	const folder = parts.join("/") + "/";
+
+	const deleted = new Set(paths);
+	for (const item of plan) {
+		if (!item.path.startsWith(folder)) continue;
+		if (!deleted.has(item.path) || (item.localRecord && item.remoteRecord)) return true;
+		const hash = (item.localRecord ?? item.remoteRecord)?.md5;
+		if (!hash || item.prevLocalRecord?.md5 !== hash || item.prevRemoteRecord?.md5 !== hash) return true;
+	}
+	return false;
+}
+
+/** Whether the count alone warrants checking the deletion plan. */
 export function exceeds(deletions: number, tracked: number, threshold: number): boolean {
 	if (deletions < DELETE_GUARD_FLOOR) return false;
 	return deletions >= threshold || deletions >= tracked * DELETE_GUARD_SHARE;

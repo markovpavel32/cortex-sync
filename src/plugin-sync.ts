@@ -109,7 +109,33 @@ export class PluginSync {
 		return crypto.subtle.decrypt({name:"AES-GCM",iv:data.slice(0,12),additionalData:encoder.encode(path)},key,data.slice(12));
 	}
 
-	private async inventory(): Promise<string[]> {
+	// Separate encrypted batches so concurrent devices never overwrite approvals.
+	// Older clients only enumerate .rev and ignore these files.
+	async shareDeletionApproval(files: [string, string][]): Promise<void> {
+		const secret = this.app.secretStorage.getSecret(this.secret);
+		if (!secret || !files.length) return;
+		const batch = { approvedAt: Date.now(), files };
+		await this.seal(await this.key(secret), crypto.randomUUID() + ".approval",
+			encoder.encode(JSON.stringify(batch)).buffer);
+	}
+
+	async approvedRemovals(since: number, candidates: Map<string, string>): Promise<Set<string>> {
+		const approved = new Set<string>();
+		const secret = this.app.secretStorage.getSecret(this.secret);
+		if (!secret || !since || !candidates.size) return approved;
+		const key = await this.key(secret);
+		for (const name of await this.inventory(".approval")) {
+			const batch = JSON.parse(decoder.decode(await this.open(key, name)));
+			if (!Number.isSafeInteger(batch.approvedAt) || batch.approvedAt <= since ||
+				batch.approvedAt > Date.now() || !Array.isArray(batch.files)) continue;
+			for (const [path, hash] of batch.files) {
+				if (hash && candidates.get(path) === hash) approved.add(path);
+			}
+		}
+		return approved;
+	}
+
+	private async inventory(suffix = ".rev"): Promise<string[]> {
 		const names:string[] = [];
 		let offset = 0;
 		try {
@@ -118,7 +144,7 @@ export class PluginSync {
 				if (!page || !Number.isInteger(page.total) || (!page.items.length && offset<page.total))
 					throw Error("Incomplete config listing");
 				for (const item of page.items) {
-					if (item.name.endsWith(".rev") && uuid.test(item.name.slice(0,-4))) names.push(item.name);
+					if (item.name.endsWith(suffix) && uuid.test(item.name.slice(0,-suffix.length))) names.push(item.name);
 				}
 				offset += page.items.length;
 				if (offset >= page.total) break;

@@ -60,8 +60,8 @@ export interface YaDiskSyncSettings {
 	/** When the progress indicator is shown. */
 	progressDisplay: ProgressDisplay;
 	/**
-	 * A sync that would delete at least this many files on one side stops
-	 * and asks first. A quarter of that side asks regardless.
+	 * Review scattered deletions from this count. A single unchanged
+	 * subtree still triggers review at a quarter of the tracked files.
 	 */
 	deleteConfirmThreshold: number;
 	/** Language of the settings; Auto follows Obsidian's. */

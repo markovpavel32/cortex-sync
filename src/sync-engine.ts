@@ -16,6 +16,7 @@ import { ConflictModal } from "./conflict-modal";
 import type { QueueListener } from "./queue";
 import { DeletionGuard, findMassDeletions, restoreDeleted, settleUnfinished } from "./safety";
 import { t } from "./i18n";
+import type { PluginSync } from "./plugin-sync";
 import { md5 } from "./md5";
 import { normalizeRemotePath, pathDepth, resolveWithin, runPool, yieldToUi } from "./utils";
 
@@ -109,6 +110,7 @@ export interface SyncHooks {
 	checkStorage?: () => Promise<boolean>;
 	/** Deletions the user reviewed and allowed despite their number. */
 	approvedDeletions?: ApprovedDeletions;
+	deletionApprovals?: Pick<PluginSync, "approvedRemovals" | "shareDeletionApproval">;
 	/** Paths whose deletion the user chose to undo instead. */
 	restorePaths?: ReadonlySet<string>;
 }
@@ -302,6 +304,26 @@ export class SyncEngine {
 			// Checked ahead of conflicts too, so a side that vanished is
 			// reported as that, not as a dialog full of conflicts about it.
 			let massDeletions = findMassDeletions(plan, guard);
+			// Only trust the origin's decision for unchanged copies from the
+			// same snapshot. An incomplete batch must not lower the threshold.
+			const remoteBatch = massDeletions.find(d => d.side === "remote");
+			if (remoteBatch && hooks.deletionApprovals) {
+				const candidates = new Map<string, string>();
+				for (const path of remoteBatch.paths) {
+					const hash = localSnapshot[path]?.md5;
+					if (hash && hash === localPrev[path]?.md5 && hash === remotePrev[path]?.md5) {
+						candidates.set(path, hash);
+					}
+				}
+				const approved = await hooks.deletionApprovals.approvedRemovals(prevState.lastSyncTime, candidates);
+				if (remoteBatch.paths.every(path => approved.has(path))) {
+					guard.approved = {
+						local: guard.approved?.local ?? new Set<string>(),
+						remote: new Set([...(guard.approved?.remote ?? []), ...approved]),
+					};
+					massDeletions = findMassDeletions(plan, guard);
+				}
+			}
 			if (massDeletions.length > 0) {
 				return this.blocked(stats, { kind: "mass-delete", deletions: massDeletions });
 			}
@@ -321,6 +343,16 @@ export class SyncEngine {
 			}
 
 			// Phase 3: Execute
+			if (hooks.approvedDeletions?.local.size && hooks.deletionApprovals) {
+				const files: [string, string][] = [];
+				for (const item of plan) {
+					if (item.action === SyncAction.DeleteRemote && item.remoteRecord?.md5 &&
+						hooks.approvedDeletions.local.has(item.path)) {
+						files.push([item.path, item.remoteRecord.md5]);
+					}
+				}
+				await hooks.deletionApprovals.shareDeletionApproval(files);
+			}
 			const completed = new Set<string>();
 			await this.executePlan(plan, completed, stats, localSnapshot, remoteSnapshot, hooks, direction);
 
@@ -711,6 +743,10 @@ export class SyncEngine {
 				delete localSnapshot[item.path];
 				return true;
 			case SyncAction.DeleteLocal:
+				if (this.hasLocalFileChanged(item)) {
+					stats.skipped++;
+					return false;
+				}
 				await this.executeDeleteLocal(item, hooks);
 				stats.deleted++;
 				delete localSnapshot[item.path];
