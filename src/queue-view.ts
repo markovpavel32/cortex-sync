@@ -6,7 +6,7 @@ import { renderRemaining } from "./remaining";
 import { SyncAction } from "./types";
 import type YaDiskSyncPlugin from "./main";
 
-export const QUEUE_VIEW_TYPE = "yadisk-sync-queue";
+export const QUEUE_VIEW_TYPE = "cortex-yadisk-sync-queue";
 /** Shared with the ribbon button, which opens this view. */
 export const QUEUE_VIEW_ICON = SYNC_ICON;
 

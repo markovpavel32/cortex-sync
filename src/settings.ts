@@ -12,36 +12,82 @@ import {
 } from "./types";
 import { MessageKey, setLanguage, t } from "./i18n";
 import type YaDiskSyncPlugin from "./main";
+import { groups, Choice } from "./plugin-sync";
 
 export class YaDiskSyncSettingTab extends PluginSettingTab {
 	plugin: YaDiskSyncPlugin;
-
-	/** A remote folder being typed, not yet handed to the plugin. */
-	private typedRemotePath: string | null = null;
 
 	constructor(app: App, plugin: YaDiskSyncPlugin) {
 		super(app, plugin);
 		this.plugin = plugin;
 	}
 
-	hide(): void {
-		// Closing the settings does not reliably blur the field first, and by
-		// now its contents are gone: what was typed is only in the tab.
-		this.commitRemotePath();
-		super.hide();
-	}
-
-	private commitRemotePath(): void {
-		if (this.typedRemotePath === null) return;
-		const value = this.typedRemotePath;
-		this.typedRemotePath = null;
-		this.plugin.applyRemotePath(value);
+	private displayPlugins(container: HTMLElement): void {
+		const sync = this.plugin.pluginSync;
+		const panel = container.createDiv({cls: "cortex-profiles"});
+		const run = async (action: () => Promise<void>) => {
+			panel.querySelectorAll("button").forEach(button => button.disabled = true);
+			try {
+				await action();
+			} catch (error) {
+				new Notice(t("error", {message: error instanceof Error ? error.message : String(error)}));
+			} finally {
+				panel.empty();
+				draw();
+			}
+		};
+		const draw = () => {
+			new Setting(panel).setName(t("plugins.files")).setHeading();
+			for (const type of ["images","audio","video","pdf","other"] as const) {
+				new Setting(panel).setName(t(`plugins.${type}`)).addToggle(toggle =>
+					toggle.setValue(this.plugin.settings.files[type]).onChange(async value => {
+						this.plugin.settings.files[type] = value;
+						await this.plugin.saveSettings();
+					}));
+			}
+			new Setting(panel).setName(t("plugins.title")).setHeading();
+			const key = new Setting(panel).setName(t("plugins.key")).setDesc(t("plugins.help"));
+			if (sync.ready) {
+				key.addButton(b => b.setButtonText(t("plugins.copy")).onClick(() => run(async () => {
+					await sync.copyKey();
+					new Notice(t("plugins.copied"));
+				})));
+			} else {
+				let value = "";
+				key.addText(input => {
+					input.inputEl.type = "password";
+					input.inputEl.autocomplete = "off";
+					input.onChange(v => value = v.trim());
+				}).addButton(b => b.setButtonText(t("plugins.connect")).onClick(() => {
+					if (value) void run(() => sync.setKey(value));
+				})).addButton(b => b.setButtonText(t("plugins.create")).onClick(() => run(() => sync.setKey(""))));
+			}
+			panel.createEl("p",{text:t("plugins.hint"),cls:"setting-item-description"});
+			for (const group of groups) {
+				new Setting(panel).setName(t(`plugins.${group}`)).addToggle(toggle =>
+					toggle.setValue(sync.state.groups[group]).onChange(async value => {
+						sync.setGroup(group,value);
+						await this.plugin.saveSettings();
+					}));
+			}
+			if (!sync.ready) return;
+			new Setting(panel).setDesc(sync.reload ? t("plugins.reload") : "").addButton(b =>
+				b.setButtonText(t("plugins.refresh")).onClick(() => run(() => this.plugin.reviewPlugins())));
+			for (const row of sync.rows) {
+				const resolve = (action:Choice,key?:string) => run(() => this.plugin.reviewPlugins(row,action,key));
+				new Setting(panel).setName(row.path).setDesc(t("plugins.conflict")).addButton(b =>
+					b.setButtonText(t("plugins.share")).onClick(() => resolve("share")));
+				for (const head of row.remote) new Setting(panel).setName(head.hash?.slice(0,12) ?? "∅").addButton(b =>
+					b.setButtonText(t("plugins.apply")).onClick(() => resolve("accept",head.key)));
+			}
+		};
+		draw();
 	}
 
 	display(): void {
 		const { containerEl } = this;
 		containerEl.empty();
-		containerEl.addClass("yadisk-sync-settings");
+		containerEl.addClass("cortex-yadisk-sync-settings");
 		setLanguage(this.plugin.settings.language);
 
 		new Setting(containerEl)
@@ -62,53 +108,9 @@ export class YaDiskSyncSettingTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl).setName(t("auth.heading")).setHeading();
+		new Setting(containerEl).setName(t("auth.secret",{token:this.plugin.tokenName})).setDesc(t("auth.instructions"));
+		if (this.plugin.hasToken) {
 
-		const isAuthorized = !!this.plugin.settings.accessToken;
-
-		if (!isAuthorized) {
-			const authSetting = new Setting(containerEl)
-				.setName(t("auth.signIn"))
-				.setDesc(t("auth.signInDesc"));
-
-			authSetting.addButton((btn) =>
-				btn.setButtonText(t("auth.signIn")).setCta().onClick(() => {
-					const url = this.plugin.client.getAuthUrl();
-					window.open(url);
-				}),
-			);
-
-			const codeSetting = new Setting(containerEl)
-				.setName(t("auth.code"))
-				.setDesc(t("auth.codeDesc"));
-
-			let codeValue = "";
-			codeSetting.addText((text) =>
-				text.setPlaceholder(t("auth.codePlaceholder")).onChange((value) => {
-					codeValue = value.trim();
-				}),
-			);
-
-			codeSetting.addButton((btn) =>
-				btn.setButtonText(t("auth.confirm")).onClick(async () => {
-					if (!codeValue) {
-						new Notice(t("auth.enterCode"));
-						return;
-					}
-					try {
-						btn.setButtonText("...");
-						btn.buttonEl.disabled = true;
-						await this.plugin.client.exchangeCode(codeValue);
-						new Notice(t("auth.success"));
-						await this.plugin.saveSettings();
-						this.display();
-					} catch (e) {
-						new Notice(t("error", { message: e instanceof Error ? e.message : String(e) }));
-						btn.setButtonText(t("auth.confirm"));
-						btn.buttonEl.disabled = false;
-					}
-				}),
-			);
-		} else {
 			new Setting(containerEl)
 				.setName(t("auth.account"))
 				.setDesc(t("auth.authorized"))
@@ -123,37 +125,12 @@ export class YaDiskSyncSettingTab extends PluginSettingTab {
 							new Notice(t("error", { message: e instanceof Error ? e.message : String(e) }));
 						}
 					}),
-				)
-				.addButton((btn) =>
-					btn
-						.setButtonText(t("auth.signOut"))
-						.setWarning()
-						.onClick(async () => {
-							this.plugin.settings.accessToken = "";
-							this.plugin.settings.refreshToken = "";
-							this.plugin.settings.tokenExpiresAt = 0;
-							await this.plugin.saveSettings();
-							this.display();
-						}),
 				);
 		}
 
+		this.displayPlugins(containerEl);
 		new Setting(containerEl).setName(t("sync.heading")).setHeading();
-
-		new Setting(containerEl)
-			.setName(t("remote.name"))
-			.setDesc(t("remote.desc"))
-			.addText((text) => {
-				text
-					.setPlaceholder("/vault")
-					.setValue(this.plugin.settings.remotePath)
-					// Held until the edit is done: applied per keystroke, a
-					// half-typed path would be synced against.
-					.onChange((value) => {
-						this.typedRemotePath = value;
-					});
-				text.inputEl.addEventListener("change", () => this.commitRemotePath());
-			});
+		new Setting(containerEl).setName(t("remote.name")).setDesc(this.plugin.settings.remotePath);
 
 		new Setting(containerEl)
 			.setName(t("direction.name"))

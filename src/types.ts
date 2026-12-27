@@ -40,9 +40,7 @@ export enum SyncAction {
 }
 
 export interface YaDiskSyncSettings {
-	accessToken: string;
-	refreshToken: string;
-	tokenExpiresAt: number;
+	files: Record<"images" | "audio" | "video" | "pdf" | "other", boolean>;
 	remotePath: string;
 	syncDirection: SyncDirection;
 	conflictStrategy: ConflictStrategy;
@@ -83,21 +81,12 @@ export const MAX_CONCURRENCY = 8;
 export const MIN_SCAN_CONCURRENCY = 1;
 export const MAX_SCAN_CONCURRENCY = 24;
 
-export interface YaDiskTokenResponse {
-	access_token: string;
-	refresh_token: string;
-	token_type: string;
-	expires_in: number;
-}
-
 export const DEFAULT_SETTINGS: YaDiskSyncSettings = {
-	accessToken: "",
-	refreshToken: "",
-	tokenExpiresAt: 0,
-	remotePath: "/ObsidianVault",
+	files: {images:true, audio:true, video:true, pdf:true, other:true},
+	remotePath: "/Cortex-Pilot",
 	syncDirection: SyncDirection.Bidirectional,
-	conflictStrategy: ConflictStrategy.NewerWins,
-	autoSyncSeconds: 60,
+	conflictStrategy: ConflictStrategy.Ask,
+	autoSyncSeconds: 30,
 	excludePatterns: [
 		".trash/**",
 	],

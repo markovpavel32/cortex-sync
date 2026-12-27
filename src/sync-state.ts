@@ -134,6 +134,15 @@ export class SyncStateManager {
 
 	/** Whether a file is left out of syncing by the user's patterns or size limit. */
 	private isExcluded(path: string, size: number, patterns: string[], settings: YaDiskSyncSettings): boolean {
+		if (path.split("/").some(part => part.startsWith(".")) || path.startsWith("Sync/YandexDiskSync/")) return true;
+		const ext = path.split(".").pop()?.toLowerCase() ?? "";
+		if (!["md","canvas","base"].includes(ext)) {
+			const kind = /^(jpg|jpeg|png|gif|webp|svg|bmp|heic|heif|avif|tiff?)$/.test(ext) ? "images"
+				: /^(mp3|wav|flac|ogg|m4a|aac|opus)$/.test(ext) ? "audio"
+				: /^(mov|mp4|mkv|avi|webm|m4v|ogv)$/.test(ext) ? "video"
+				: ext === "pdf" ? "pdf" : "other";
+			if (!settings.files[kind]) return true;
+		}
 		if (matchesExcludePattern(path, patterns)) return true;
 		return size / (1024 * 1024) > settings.maxFileSizeMB;
 	}

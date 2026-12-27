@@ -24,6 +24,12 @@ __export(main_exports, {
 module.exports = __toCommonJS(main_exports);
 var import_obsidian11 = require("obsidian");
 
+// src/yandex-client.ts
+var import_obsidian2 = require("obsidian");
+
+// src/i18n.ts
+var import_obsidian = require("obsidian");
+
 // src/types.ts
 var PROGRESS_DELAY_MS = 2e4;
 var MIN_CONCURRENCY = 1;
@@ -31,13 +37,11 @@ var MAX_CONCURRENCY = 8;
 var MIN_SCAN_CONCURRENCY = 1;
 var MAX_SCAN_CONCURRENCY = 24;
 var DEFAULT_SETTINGS = {
-  accessToken: "",
-  refreshToken: "",
-  tokenExpiresAt: 0,
-  remotePath: "/ObsidianVault",
+  files: { images: true, audio: true, video: true, pdf: true, other: true },
+  remotePath: "/Cortex-Pilot",
   syncDirection: "bidirectional" /* Bidirectional */,
-  conflictStrategy: "newer_wins" /* NewerWins */,
-  autoSyncSeconds: 60,
+  conflictStrategy: "ask" /* Ask */,
+  autoSyncSeconds: 30,
   excludePatterns: [
     ".trash/**"
   ],
@@ -54,33 +58,50 @@ var DEFAULT_SETTINGS = {
 var WAKE_LOCK_MIN_ITEMS = 50;
 var PERSISTED_STATE_VERSION = 2;
 
-// src/yandex-client.ts
-var import_obsidian2 = require("obsidian");
-
 // src/i18n.ts
-var import_obsidian = require("obsidian");
 var en = {
+  "plugins.title": "Vault configuration sync",
+  "plugins.hint": "Device-local switches. Installed plugins include executable code and complete data.json files, possibly with tokens. Only connect trusted devices.",
+  "plugins.refresh": "Sync configuration now",
+  "plugins.review": "Review configuration in Cortex Sync",
+  "plugins.conflict": "Conflict",
+  "plugins.share": "Keep local",
+  "plugins.apply": "Use remote",
+  "plugins.reload": "Restart Obsidian to apply changes",
+  "plugins.unavailable": "Connect in two-way mode and wait for sync to finish.",
+  "plugins.key": "Configuration encryption key",
+  "plugins.help": "On the first device create a key. On other devices paste the same key. Notes are not encrypted.",
+  "plugins.create": "Create key",
+  "plugins.connect": "Use key",
+  "plugins.copy": "Copy key",
+  "plugins.copied": "Key copied. Keep private.",
+  "plugins.main": "Main settings",
+  "plugins.appearance": "Appearance",
+  "plugins.themes": "Themes and snippets",
+  "plugins.hotkeys": "Hotkeys",
+  "plugins.core": "Active core plugins",
+  "plugins.coreData": "Core plugin settings",
+  "plugins.installed": "Installed community plugins and data.json",
+  "plugins.active": "Active community plugins",
+  "plugins.images": "Images",
+  "plugins.audio": "Audio",
+  "plugins.video": "Videos",
+  "plugins.pdf": "PDF",
+  "plugins.other": "Other file types",
+  "plugins.files": "Selective sync",
   "language.name": "Language",
   "language.desc": "Language of the plugin's settings and sync queue.",
   "language.auto": "Same as Obsidian",
   "auth.heading": "Authorization",
-  "auth.signIn": "Sign in",
-  "auth.signInDesc": "Click the button, authorize in the browser, and copy the code",
-  "auth.code": "Authorization code",
-  "auth.codeDesc": "Paste the code you received after authorization",
-  "auth.codePlaceholder": "Paste code here",
-  "auth.confirm": "Confirm",
-  "auth.enterCode": "Enter the authorization code",
-  "auth.success": "Authorization successful",
+  "auth.secret": "Obsidian secret \xB7 {token}",
+  "auth.instructions": "Set a Yandex Disk OAuth token in Obsidian\u2019s secret storage, then reload Cortex Sync.",
   "auth.account": "Account",
-  "auth.authorized": "Authorized",
+  "auth.authorized": "Token loaded",
   "auth.check": "Check connection",
   "auth.free": "{login} \u2014 {free} GB free",
-  "auth.signOut": "Sign out",
   "error": "Error: {message}",
   "sync.heading": "Synchronization",
   "remote.name": "Remote folder",
-  "remote.desc": "Takes effect once you finish editing. A different folder is synced as if for the first time, so switching never deletes anything.",
   "direction.name": "Direction",
   "direction.bidirectional": "Bidirectional",
   "direction.push": "Push only",
@@ -227,7 +248,7 @@ var en = {
   "command.abort": "Abort sync",
   "command.showQueue": "Show sync queue",
   "command.showStatus": "Show sync status",
-  "notice.authorizeFirst": "Authorize in plugin settings first",
+  "notice.authorizeFirst": "Set {token} and reload Cortex Sync",
   "notice.vaultLoading": "The vault is still loading. Try again in a moment.",
   "notice.syncError": "Sync error: {message}",
   "notice.stopping": "Stopping sync\u2026",
@@ -258,33 +279,51 @@ var en = {
   "size.kb": "{n} KB",
   "size.mb": "{n} MB",
   "error.localMissing": "Local file not found: {path}",
-  "error.oauth": "Authorization error: {status}",
-  "error.noRefreshToken": "The sign-in has expired. Sign in again in the plugin settings.",
-  "error.tokenRefresh": "Could not renew the sign-in: {status}",
   "error.maxRetries": "Yandex Disk did not respond after several attempts"
 };
 var ru = {
+  "plugins.title": "\u0421\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0430\u0446\u0438\u044F \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043A \u0445\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0430",
+  "plugins.hint": "\u041F\u0435\u0440\u0435\u043A\u043B\u044E\u0447\u0430\u0442\u0435\u043B\u0438 \u0434\u0435\u0439\u0441\u0442\u0432\u0443\u044E\u0442 \u043D\u0430 \u044D\u0442\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435. \u0423\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u043D\u044B\u0435 \u043F\u043B\u0430\u0433\u0438\u043D\u044B \u0432\u043A\u043B\u044E\u0447\u0430\u044E\u0442 \u0438\u0441\u043F\u043E\u043B\u043D\u044F\u0435\u043C\u044B\u0439 \u043A\u043E\u0434 \u0438 \u043F\u043E\u043B\u043D\u044B\u0435 data.json, \u0432 \u043A\u043E\u0442\u043E\u0440\u044B\u0445 \u043C\u043E\u0433\u0443\u0442 \u0431\u044B\u0442\u044C \u0442\u043E\u043A\u0435\u043D\u044B. \u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0430\u0439\u0442\u0435 \u0442\u043E\u043B\u044C\u043A\u043E \u0434\u043E\u0432\u0435\u0440\u0435\u043D\u043D\u044B\u0435 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430.",
+  "plugins.refresh": "\u0421\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438",
+  "plugins.review": "\u041F\u0440\u043E\u0432\u0435\u0440\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 Cortex Sync",
+  "plugins.conflict": "\u041A\u043E\u043D\u0444\u043B\u0438\u043A\u0442",
+  "plugins.share": "\u041E\u0441\u0442\u0430\u0432\u0438\u0442\u044C \u043C\u0435\u0441\u0442\u043D\u044B\u0439 \u0432\u0430\u0440\u0438\u0430\u043D\u0442",
+  "plugins.apply": "\u041F\u0440\u0438\u043D\u044F\u0442\u044C \u0441 \u0414\u0438\u0441\u043A\u0430",
+  "plugins.reload": "\u041F\u0435\u0440\u0435\u0437\u0430\u043F\u0443\u0441\u0442\u0438 Obsidian \u0434\u043B\u044F \u043F\u0440\u0438\u043C\u0435\u043D\u0435\u043D\u0438\u044F \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043A",
+  "plugins.unavailable": "\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0438 \u0430\u043A\u043A\u0430\u0443\u043D\u0442 \u0432 \u0434\u0432\u0443\u0441\u0442\u043E\u0440\u043E\u043D\u043D\u0435\u043C \u0440\u0435\u0436\u0438\u043C\u0435 \u0438 \u0434\u043E\u0436\u0434\u0438\u0441\u044C \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0438\u044F \u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0430\u0446\u0438\u0438.",
+  "plugins.key": "\u041A\u043B\u044E\u0447 \u0448\u0438\u0444\u0440\u043E\u0432\u0430\u043D\u0438\u044F \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043A",
+  "plugins.help": "\u041D\u0430 \u043F\u0435\u0440\u0432\u043E\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435 \u0441\u043E\u0437\u0434\u0430\u0439 \u043A\u043B\u044E\u0447. \u041D\u0430 \u043E\u0441\u0442\u0430\u043B\u044C\u043D\u044B\u0445 \u0432\u0441\u0442\u0430\u0432\u044C \u0442\u043E\u0442 \u0436\u0435 \u043A\u043B\u044E\u0447. \u0428\u0438\u0444\u0440\u0443\u044E\u0442\u0441\u044F \u0442\u043E\u043B\u044C\u043A\u043E \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0438 \u0444\u0430\u0439\u043B\u044B \u043F\u043B\u0430\u0433\u0438\u043D\u043E\u0432.",
+  "plugins.create": "\u0421\u043E\u0437\u0434\u0430\u0442\u044C \u043A\u043B\u044E\u0447",
+  "plugins.connect": "\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u044C",
+  "plugins.copy": "\u0421\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u0442\u044C \u043A\u043B\u044E\u0447",
+  "plugins.copied": "\u041A\u043B\u044E\u0447 \u0441\u043A\u043E\u043F\u0438\u0440\u043E\u0432\u0430\u043D. \u041D\u0435 \u043F\u0435\u0440\u0435\u0434\u0430\u0432\u0430\u0439 \u0435\u0433\u043E \u0434\u0440\u0443\u0433\u0438\u043C \u043B\u044E\u0434\u044F\u043C.",
+  "plugins.main": "\u041E\u0441\u043D\u043E\u0432\u043D\u044B\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438",
+  "plugins.appearance": "\u0412\u043D\u0435\u0448\u043D\u0438\u0439 \u0432\u0438\u0434",
+  "plugins.themes": "\u0422\u0435\u043C\u044B \u0438 CSS-\u0444\u0440\u0430\u0433\u043C\u0435\u043D\u0442\u044B",
+  "plugins.hotkeys": "\u0413\u043E\u0440\u044F\u0447\u0438\u0435 \u043A\u043B\u0430\u0432\u0438\u0448\u0438",
+  "plugins.core": "\u0412\u043A\u043B\u044E\u0447\u0451\u043D\u043D\u044B\u0435 \u0432\u0441\u0442\u0440\u043E\u0435\u043D\u043D\u044B\u0435 \u043F\u043B\u0430\u0433\u0438\u043D\u044B",
+  "plugins.coreData": "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0432\u0441\u0442\u0440\u043E\u0435\u043D\u043D\u044B\u0445 \u043F\u043B\u0430\u0433\u0438\u043D\u043E\u0432",
+  "plugins.installed": "\u0423\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u043D\u044B\u0435 \u0441\u0442\u043E\u0440\u043E\u043D\u043D\u0438\u0435 \u043F\u043B\u0430\u0433\u0438\u043D\u044B \u0438 data.json",
+  "plugins.active": "\u0412\u043A\u043B\u044E\u0447\u0451\u043D\u043D\u044B\u0435 \u0441\u0442\u043E\u0440\u043E\u043D\u043D\u0438\u0435 \u043F\u043B\u0430\u0433\u0438\u043D\u044B",
+  "plugins.images": "\u0418\u0437\u043E\u0431\u0440\u0430\u0436\u0435\u043D\u0438\u044F",
+  "plugins.audio": "\u0410\u0443\u0434\u0438\u043E",
+  "plugins.video": "\u0412\u0438\u0434\u0435\u043E",
+  "plugins.pdf": "PDF",
+  "plugins.other": "\u0414\u0440\u0443\u0433\u0438\u0435 \u0442\u0438\u043F\u044B \u0444\u0430\u0439\u043B\u043E\u0432",
+  "plugins.files": "\u0412\u044B\u0431\u043E\u0440\u043E\u0447\u043D\u0430\u044F \u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0430\u0446\u0438\u044F",
   "language.name": "\u042F\u0437\u044B\u043A",
   "language.desc": "\u042F\u0437\u044B\u043A \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043A \u043F\u043B\u0430\u0433\u0438\u043D\u0430 \u0438 \u043E\u0447\u0435\u0440\u0435\u0434\u0438 \u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0430\u0446\u0438\u0438.",
   "language.auto": "\u041A\u0430\u043A \u0432 Obsidian",
   "auth.heading": "\u0410\u0432\u0442\u043E\u0440\u0438\u0437\u0430\u0446\u0438\u044F",
-  "auth.signIn": "\u0412\u043E\u0439\u0442\u0438",
-  "auth.signInDesc": "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u043A\u043D\u043E\u043F\u043A\u0443, \u0430\u0432\u0442\u043E\u0440\u0438\u0437\u0443\u0439\u0442\u0435\u0441\u044C \u0432 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435 \u0438 \u0441\u043A\u043E\u043F\u0438\u0440\u0443\u0439\u0442\u0435 \u043A\u043E\u0434",
-  "auth.code": "\u041A\u043E\u0434 \u0430\u0432\u0442\u043E\u0440\u0438\u0437\u0430\u0446\u0438\u0438",
-  "auth.codeDesc": "\u0412\u0441\u0442\u0430\u0432\u044C\u0442\u0435 \u043A\u043E\u0434, \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043D\u044B\u0439 \u043F\u043E\u0441\u043B\u0435 \u0430\u0432\u0442\u043E\u0440\u0438\u0437\u0430\u0446\u0438\u0438",
-  "auth.codePlaceholder": "\u0412\u0441\u0442\u0430\u0432\u044C\u0442\u0435 \u043A\u043E\u0434",
-  "auth.confirm": "\u041F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u044C",
-  "auth.enterCode": "\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u043A\u043E\u0434 \u0430\u0432\u0442\u043E\u0440\u0438\u0437\u0430\u0446\u0438\u0438",
-  "auth.success": "\u0410\u0432\u0442\u043E\u0440\u0438\u0437\u0430\u0446\u0438\u044F \u043F\u0440\u043E\u0448\u043B\u0430 \u0443\u0441\u043F\u0435\u0448\u043D\u043E",
+  "auth.secret": "\u0421\u0435\u043A\u0440\u0435\u0442 Obsidian \xB7 {token}",
+  "auth.instructions": "\u0421\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u0435 OAuth-\u0442\u043E\u043A\u0435\u043D \u042F\u043D\u0434\u0435\u043A\u0441 \u0414\u0438\u0441\u043A\u0430 \u0432 \u0445\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435 \u0441\u0435\u043A\u0440\u0435\u0442\u043E\u0432 Obsidian \u0438 \u043F\u0435\u0440\u0435\u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u0435 Cortex Sync.",
   "auth.account": "\u0410\u043A\u043A\u0430\u0443\u043D\u0442",
-  "auth.authorized": "\u0410\u0432\u0442\u043E\u0440\u0438\u0437\u043E\u0432\u0430\u043D",
+  "auth.authorized": "\u0422\u043E\u043A\u0435\u043D \u0437\u0430\u0433\u0440\u0443\u0436\u0435\u043D",
   "auth.check": "\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u0435",
   "auth.free": "{login} \u2014 \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u043E {free} \u0413\u0411",
-  "auth.signOut": "\u0412\u044B\u0439\u0442\u0438",
   "error": "\u041E\u0448\u0438\u0431\u043A\u0430: {message}",
   "sync.heading": "\u0421\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0430\u0446\u0438\u044F",
   "remote.name": "\u041F\u0430\u043F\u043A\u0430 \u043D\u0430 \u0414\u0438\u0441\u043A\u0435",
-  "remote.desc": "\u041F\u0440\u0438\u043C\u0435\u043D\u044F\u0435\u0442\u0441\u044F, \u043A\u043E\u0433\u0434\u0430 \u0432\u044B \u0437\u0430\u043A\u043E\u043D\u0447\u0438\u0442\u0435 \u0432\u0432\u043E\u0434. \u0414\u0440\u0443\u0433\u0430\u044F \u043F\u0430\u043F\u043A\u0430 \u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0438\u0440\u0443\u0435\u0442\u0441\u044F \u043A\u0430\u043A \u0432 \u043F\u0435\u0440\u0432\u044B\u0439 \u0440\u0430\u0437, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u0441\u043C\u0435\u043D\u0430 \u043F\u0430\u043F\u043A\u0438 \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u0443\u0434\u0430\u043B\u044F\u0435\u0442.",
   "direction.name": "\u041D\u0430\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435",
   "direction.bidirectional": "\u0412 \u043E\u0431\u0435 \u0441\u0442\u043E\u0440\u043E\u043D\u044B",
   "direction.push": "\u0422\u043E\u043B\u044C\u043A\u043E \u043E\u0442\u043F\u0440\u0430\u0432\u043A\u0430",
@@ -431,7 +470,7 @@ var ru = {
   "command.abort": "\u041F\u0440\u0435\u0440\u0432\u0430\u0442\u044C \u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0430\u0446\u0438\u044E",
   "command.showQueue": "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u043E\u0447\u0435\u0440\u0435\u0434\u044C \u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0430\u0446\u0438\u0438",
   "command.showStatus": "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0445\u043E\u0434 \u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0430\u0446\u0438\u0438",
-  "notice.authorizeFirst": "\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u043E\u0439\u0434\u0438\u0442\u0435 \u0432 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445 \u043F\u043B\u0430\u0433\u0438\u043D\u0430",
+  "notice.authorizeFirst": "\u0417\u0430\u0434\u0430\u0439\u0442\u0435 \u0441\u0435\u043A\u0440\u0435\u0442 {token} \u0438 \u043F\u0435\u0440\u0435\u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u0435 Cortex Sync",
   "notice.vaultLoading": "\u0425\u0440\u0430\u043D\u0438\u043B\u0438\u0449\u0435 \u0435\u0449\u0451 \u0437\u0430\u0433\u0440\u0443\u0436\u0430\u0435\u0442\u0441\u044F. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0447\u0435\u0440\u0435\u0437 \u043C\u0433\u043D\u043E\u0432\u0435\u043D\u0438\u0435.",
   "notice.syncError": "\u041E\u0448\u0438\u0431\u043A\u0430 \u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0430\u0446\u0438\u0438: {message}",
   "notice.stopping": "\u0421\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0430\u0446\u0438\u044F \u043E\u0441\u0442\u0430\u043D\u0430\u0432\u043B\u0438\u0432\u0430\u0435\u0442\u0441\u044F\u2026",
@@ -462,9 +501,6 @@ var ru = {
   "size.kb": "{n} \u041A\u0411",
   "size.mb": "{n} \u041C\u0411",
   "error.localMissing": "\u041B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0439 \u0444\u0430\u0439\u043B \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D: {path}",
-  "error.oauth": "\u041E\u0448\u0438\u0431\u043A\u0430 \u0430\u0432\u0442\u043E\u0440\u0438\u0437\u0430\u0446\u0438\u0438: {status}",
-  "error.noRefreshToken": "\u0412\u0445\u043E\u0434 \u0438\u0441\u0442\u0451\u043A. \u0412\u043E\u0439\u0434\u0438\u0442\u0435 \u0441\u043D\u043E\u0432\u0430 \u0432 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445 \u043F\u043B\u0430\u0433\u0438\u043D\u0430.",
-  "error.tokenRefresh": "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u0440\u043E\u0434\u043B\u0438\u0442\u044C \u0432\u0445\u043E\u0434: {status}",
   "error.maxRetries": "\u042F\u043D\u0434\u0435\u043A\u0441 \u0414\u0438\u0441\u043A \u043D\u0435 \u043E\u0442\u0432\u0435\u0442\u0438\u043B \u043F\u043E\u0441\u043B\u0435 \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u0438\u0445 \u043F\u043E\u043F\u044B\u0442\u043E\u043A"
 };
 var dictionaries = { en, ru };
@@ -588,19 +624,8 @@ function matchesExcludePattern(path, patterns) {
   return patterns.some((p) => minimatch(path, p));
 }
 
-// src/credentials.ts
-var _a = "MDVmMDMxZWJlMTVhNGQ3M2E5MmZjNDJjMDJkNGZhOTA=";
-var _b = "NTQ2ZDdlY2VmNTE3NGQ3Njg4YjdkMjFiOGZjMjk2YTU=";
-function getClientId() {
-  return atob(_a);
-}
-function getClientSecret() {
-  return atob(_b);
-}
-
 // src/yandex-client.ts
 var API_BASE = "https://cloud-api.yandex.net/v1/disk";
-var OAUTH_BASE = "https://oauth.yandex.ru";
 var MAX_RETRIES = 3;
 var LIST_LIMIT = 1e3;
 var LIST_FIELDS = [
@@ -643,12 +668,9 @@ function stripDiskPrefix(path) {
   return path.startsWith("disk:") ? path.slice(5) : path;
 }
 var YandexDiskClient = class _YandexDiskClient {
-  constructor(token, remotePath, refreshTokenValue = "", tokenExpiresAt = 0) {
+  constructor(token, remotePath) {
     this.token = token;
     this.remotePath = remotePath;
-    this.refreshTokenValue = refreshTokenValue;
-    this.tokenExpiresAt = tokenExpiresAt;
-    this.onTokenRefreshed = null;
     /**
      * Remote directories known to exist. Seeded by {@link listAllRecursive} and
      * extended on create, so uploading a file no longer costs one existence
@@ -666,99 +688,12 @@ var YandexDiskClient = class _YandexDiskClient {
     this.abortCheck = null;
     this.remotePath = normalizeRemotePath(remotePath);
   }
-  setToken(token) {
-    this.token = token;
-  }
-  setRefreshToken(refreshToken, expiresAt) {
-    this.refreshTokenValue = refreshToken;
-    this.tokenExpiresAt = expiresAt;
-  }
-  setRemotePath(remotePath) {
-    const next = normalizeRemotePath(remotePath);
-    if (next !== this.remotePath)
-      this.knownFolders.clear();
-    this.remotePath = next;
-  }
   /** Lets in-flight requests bail out of retry back-off when the user cancels. */
   setAbortCheck(check) {
     this.abortCheck = check;
   }
   resetFolderCache() {
     this.knownFolders.clear();
-  }
-  onTokenRefresh(callback) {
-    this.onTokenRefreshed = callback;
-  }
-  getAuthUrl() {
-    const params = new URLSearchParams({
-      response_type: "code",
-      client_id: getClientId(),
-      redirect_uri: `${OAUTH_BASE}/verification_code`,
-      force_confirm: "yes"
-    });
-    return `${OAUTH_BASE}/authorize?${params.toString()}`;
-  }
-  async exchangeCode(code) {
-    const body = new URLSearchParams({
-      grant_type: "authorization_code",
-      code,
-      client_id: getClientId(),
-      client_secret: getClientSecret()
-    });
-    const resp = await (0, import_obsidian2.requestUrl)({
-      url: `${OAUTH_BASE}/token`,
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: body.toString(),
-      throw: false
-    });
-    if (resp.status !== 200) {
-      const err = resp.json;
-      throw new Error((err == null ? void 0 : err.error_description) || (err == null ? void 0 : err.error) || t("error.oauth", { status: resp.status }));
-    }
-    const data = resp.json;
-    this.token = data.access_token;
-    this.refreshTokenValue = data.refresh_token;
-    this.tokenExpiresAt = Date.now() + data.expires_in * 1e3;
-    if (this.onTokenRefreshed) {
-      this.onTokenRefreshed(this.token, this.refreshTokenValue, this.tokenExpiresAt);
-    }
-    return data;
-  }
-  async refreshAccessToken() {
-    if (!this.refreshTokenValue) {
-      throw new Error(t("error.noRefreshToken"));
-    }
-    const body = new URLSearchParams({
-      grant_type: "refresh_token",
-      refresh_token: this.refreshTokenValue,
-      client_id: getClientId(),
-      client_secret: getClientSecret()
-    });
-    const resp = await (0, import_obsidian2.requestUrl)({
-      url: `${OAUTH_BASE}/token`,
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: body.toString(),
-      throw: false
-    });
-    if (resp.status !== 200) {
-      const err = resp.json;
-      throw new Error((err == null ? void 0 : err.error_description) || (err == null ? void 0 : err.error) || t("error.tokenRefresh", { status: resp.status }));
-    }
-    const data = resp.json;
-    this.token = data.access_token;
-    this.refreshTokenValue = data.refresh_token;
-    this.tokenExpiresAt = Date.now() + data.expires_in * 1e3;
-    if (this.onTokenRefreshed) {
-      this.onTokenRefreshed(this.token, this.refreshTokenValue, this.tokenExpiresAt);
-    }
-    return data;
-  }
-  async ensureValidToken() {
-    if (this.refreshTokenValue && this.tokenExpiresAt > 0 && Date.now() > this.tokenExpiresAt - 5 * 60 * 1e3) {
-      await this.refreshAccessToken();
-    }
   }
   toRemotePath(localPath) {
     const remote = normalizePath(this.remotePath);
@@ -794,16 +729,15 @@ var YandexDiskClient = class _YandexDiskClient {
     return Math.pow(2, attempt) * 1e3;
   }
   static retryAfterMs(response, attempt) {
-    var _a2;
+    var _a;
     const headers = response.headers || {};
-    const raw = (_a2 = headers["retry-after"]) != null ? _a2 : headers["Retry-After"];
+    const raw = (_a = headers["retry-after"]) != null ? _a : headers["Retry-After"];
     const seconds = raw ? Number(raw) : NaN;
     if (!isNaN(seconds) && seconds > 0)
       return Math.min(seconds * 1e3, 6e4);
     return _YandexDiskClient.backoffMs(attempt);
   }
   async request(params, retries = MAX_RETRIES) {
-    await this.ensureValidToken();
     const headers = {
       Authorization: `OAuth ${this.token}`,
       ...params.headers || {}
@@ -822,11 +756,6 @@ var YandexDiskClient = class _YandexDiskClient {
       }
       if (response.status >= 200 && response.status < 300) {
         return response;
-      }
-      if (response.status === 401 && this.refreshTokenValue && attempt === 0) {
-        await this.refreshAccessToken();
-        headers["Authorization"] = `OAuth ${this.token}`;
-        continue;
       }
       if (isRetryableStatus(response.status) && attempt < retries) {
         if (response.status === 429) {
@@ -887,11 +816,11 @@ var YandexDiskClient = class _YandexDiskClient {
     return typeof data.revision === "number" ? data.revision : null;
   }
   async getResource(path, opts = {}) {
-    var _a2;
+    var _a;
     const params = new URLSearchParams({ path });
     if (opts.limit !== void 0) {
       params.set("limit", String(opts.limit));
-      params.set("offset", String((_a2 = opts.offset) != null ? _a2 : 0));
+      params.set("offset", String((_a = opts.offset) != null ? _a : 0));
     }
     if (opts.fields)
       params.set("fields", opts.fields);
@@ -1033,12 +962,12 @@ var YandexDiskClient = class _YandexDiskClient {
     creation.then(forget, forget);
     return creation;
   }
-  async uploadFile(remotePath, data) {
+  async uploadFile(remotePath, data, overwrite = true) {
     const parentDir = remotePath.substring(0, remotePath.lastIndexOf("/"));
     await this.ensureFolderExists(parentDir);
     const params = new URLSearchParams({
       path: remotePath,
-      overwrite: "true"
+      overwrite: String(overwrite)
     });
     const linkResp = await this.request({
       url: `${API_BASE}/resources/upload?${params.toString()}`
@@ -1069,6 +998,307 @@ var YandexDiskClient = class _YandexDiskClient {
       url: `${API_BASE}/resources?${params.toString()}`,
       method: "DELETE"
     });
+  }
+};
+
+// src/plugin-sync.ts
+var groups = ["main", "appearance", "themes", "hotkeys", "core", "coreData", "installed", "active"];
+var defaultGroups = {
+  main: true,
+  appearance: true,
+  themes: true,
+  hotkeys: true,
+  core: true,
+  coreData: true,
+  installed: false,
+  active: false
+};
+var syncIds = /* @__PURE__ */ new Set(["cortex-yadisk-sync", "yadisk-sync", "yandex-disk-sync"]);
+var active = "community-plugins.json";
+var limit = 50 * 1024 * 1024;
+var encoder = new TextEncoder();
+var decoder = new TextDecoder("utf-8", { fatal: true });
+var uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
+var hex = (bytes) => Array.from(new Uint8Array(bytes), (x) => x.toString(16).padStart(2, "0")).join("");
+var digest = async (data) => hex(await crypto.subtle.digest("SHA-256", data));
+function groupFor(path) {
+  if (/[\\:\x00-\x1f]/.test(path) || path.split("/").some((part) => !part || part.startsWith(".")))
+    return;
+  if (path === active)
+    return "active";
+  if (path === "app.json" || path === "types.json")
+    return "main";
+  if (path === "appearance.json")
+    return "appearance";
+  if (path === "hotkeys.json")
+    return "hotkeys";
+  if (path === "core-plugins.json")
+    return "core";
+  if (/^themes\/[^/]+\/(manifest\.json|theme\.css)$/.test(path) || /^snippets\/[^/]+\.css$/.test(path))
+    return "themes";
+  const m = /^plugins\/([a-zA-Z0-9_-]+)\/(manifest\.json|main\.js|styles\.css|data\.json)$/.exec(path);
+  if (m && !syncIds.has(m[1].toLowerCase()))
+    return "installed";
+  if (/^[a-z0-9_-]+\.json$/.test(path) && !/^(?:workspace|sync|secrets?|core-plugins-migration|community-plugins|plugins)/.test(path))
+    return "coreData";
+}
+function ids(bytes) {
+  const value = JSON.parse(decoder.decode(bytes));
+  if (!Array.isArray(value) || !value.every((id) => typeof id === "string" && /^[\w-]+$/.test(id)))
+    throw Error("Invalid community plugin list");
+  return value;
+}
+var PluginSync = class {
+  constructor(app, disk, state, remote) {
+    this.app = app;
+    this.disk = disk;
+    this.state = state;
+    this.cache = /* @__PURE__ */ new Map();
+    this.listed = false;
+    this.files = /* @__PURE__ */ new Map();
+    this.rows = [];
+    this.reload = false;
+    this.root = remote + "-Settings-v2";
+    this.secret = remote === "/Cortex-Pilot" ? "cortex-pilot-config-key" : "cortex-config-key";
+  }
+  get adapter() {
+    return this.app.vault.adapter;
+  }
+  path(name) {
+    return this.app.vault.configDir + "/" + name;
+  }
+  get pending() {
+    return this.rows.length > 0;
+  }
+  get ready() {
+    return !!this.app.secretStorage.getSecret(this.secret);
+  }
+  setGroup(group, value) {
+    this.state.groups[group] = value;
+    this.listed = false;
+    this.rows = this.rows.filter((row) => groupFor(row.path) !== group);
+  }
+  async setKey(value) {
+    if (this.ready)
+      throw Error("Configuration key already set");
+    const existing = await this.inventory();
+    if (!value && existing.length)
+      throw Error("Use the existing configuration key");
+    const key = value || hex(crypto.getRandomValues(new Uint8Array(32)).buffer);
+    if (!/^[a-f0-9]{64}$/.test(key))
+      throw Error("Invalid configuration key");
+    if (existing.length)
+      await this.open(await this.key(key), existing[0]);
+    this.app.secretStorage.setSecret(this.secret, key);
+    this.listed = false;
+  }
+  async copyKey() {
+    const key = this.app.secretStorage.getSecret(this.secret);
+    if (key)
+      await navigator.clipboard.writeText(key);
+  }
+  key(value) {
+    if (!/^[a-f0-9]{64}$/.test(value))
+      throw Error("Invalid configuration key");
+    const raw = Uint8Array.from(value.match(/../g), (pair) => parseInt(pair, 16));
+    return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+  }
+  async seal(key, name, bytes) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const path = this.root + "/" + name;
+    const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: encoder.encode(path) }, key, bytes);
+    const payload = new Uint8Array(encrypted.byteLength + 12);
+    payload.set(iv);
+    payload.set(new Uint8Array(encrypted), 12);
+    await this.disk.uploadFile(path, payload.buffer, false);
+  }
+  async open(key, name) {
+    const path = this.root + "/" + name;
+    const data = await this.disk.downloadFile(path);
+    return crypto.subtle.decrypt({ name: "AES-GCM", iv: data.slice(0, 12), additionalData: encoder.encode(path) }, key, data.slice(12));
+  }
+  async inventory() {
+    const names = [];
+    let offset = 0;
+    try {
+      for (; ; ) {
+        const page = (await this.disk.getResource(this.root, { offset, limit: 500 }))._embedded;
+        if (!page || !Number.isInteger(page.total) || !page.items.length && offset < page.total)
+          throw Error("Incomplete config listing");
+        for (const item of page.items) {
+          if (item.name.endsWith(".rev") && uuid.test(item.name.slice(0, -4)))
+            names.push(item.name);
+        }
+        offset += page.items.length;
+        if (offset >= page.total)
+          break;
+      }
+    } catch (e) {
+      if (!(e instanceof YaDiskApiError && e.status === 404 && offset === 0))
+        throw e;
+    }
+    return names;
+  }
+  // A revision becomes visible only after all referenced file uploads succeeded.
+  async heads(key) {
+    var _a;
+    const all = /* @__PURE__ */ new Map();
+    for (const name of await this.inventory()) {
+      const changes = (_a = this.cache.get(name)) != null ? _a : JSON.parse(decoder.decode(await this.open(key, name)));
+      for (const c of changes) {
+        if (!groupFor(c.path) || !Array.isArray(c.parents) || !c.parents.every((p) => uuid.test(p)) || c.hash !== null && (!/^[0-9a-f]{64}$/.test(c.hash) || !c.blob || !uuid.test(c.blob)))
+          throw Error("Invalid configuration revision");
+        const rev = name.slice(0, -4);
+        if (!all.has(c.path))
+          all.set(c.path, /* @__PURE__ */ new Map());
+        all.get(c.path).set(rev, { ...c, key: rev });
+      }
+      this.cache.set(name, changes);
+    }
+    const result = /* @__PURE__ */ new Map();
+    for (const [path, items] of all) {
+      const older = new Set([...items.values()].flatMap((item) => item.parents));
+      const heads = [...items.values()].filter((item) => !older.has(item.key)).sort((a, b) => a.key.localeCompare(b.key));
+      if (!heads.length || [...older].some((p) => !items.has(p)))
+        throw Error("Incomplete configuration history");
+      result.set(path, heads);
+    }
+    return result;
+  }
+  async bytes(path) {
+    const raw = await this.adapter.readBinary(this.path(path));
+    if (raw.byteLength > limit)
+      throw Error("Config file exceeds 50 MB");
+    if (path !== active)
+      return raw;
+    return encoder.encode(JSON.stringify(ids(raw).filter((id) => !syncIds.has(id)))).buffer;
+  }
+  async local() {
+    const files = /* @__PURE__ */ new Map();
+    const visit = async (dir) => {
+      const listing = await this.adapter.list(dir);
+      const prefix = this.app.vault.configDir + "/";
+      for (const full of listing.files) {
+        const path = full.slice(prefix.length);
+        const group = groupFor(path);
+        if (!group || !this.state.groups[group])
+          continue;
+        const stat = await this.adapter.stat(full);
+        if (!stat || stat.type !== "file")
+          throw Error("Config changed during scan");
+        const prev = this.files.get(path);
+        const hash = prev && prev.mtime === stat.mtime && prev.size === stat.size ? prev.hash : await digest(await this.bytes(path));
+        this.files.set(path, { mtime: stat.mtime, size: stat.size, hash });
+        files.set(path, hash);
+      }
+      for (const folder of listing.folders) {
+        const rel = folder.slice(prefix.length);
+        if (this.state.groups.installed && /^plugins(?:\/[\w-]+)?$/.test(rel) && !syncIds.has(rel.split("/")[1]) || this.state.groups.themes && /^(themes(?:\/[^/.][^/]*)?|snippets)$/.test(rel))
+          await visit(folder);
+      }
+    };
+    await visit(this.app.vault.configDir);
+    return files;
+  }
+  async dirty() {
+    if (!this.ready)
+      return false;
+    if (!this.listed)
+      return true;
+    const local = await this.local();
+    return [.../* @__PURE__ */ new Set([...local.keys(), ...Object.keys(this.state.base)])].some((path) => {
+      var _a, _b;
+      return this.state.groups[groupFor(path)] && !this.rows.some((r) => r.path === path) && ((_a = local.get(path)) != null ? _a : null) !== ((_b = this.state.base[path]) == null ? void 0 : _b.hash);
+    });
+  }
+  async write(path, bytes, expected) {
+    const full = this.path(path);
+    const exists = await this.adapter.exists(full);
+    if ((exists ? await digest(await this.bytes(path)) : null) !== expected)
+      throw Error("Concurrent configuration edit");
+    if (path === active) {
+      const localIds = exists ? ids(await this.adapter.readBinary(full)).filter((id) => syncIds.has(id)) : ["cortex-yadisk-sync"];
+      const remoteIds = bytes ? ids(bytes).filter((id) => !syncIds.has(id)) : [];
+      bytes = encoder.encode(JSON.stringify([.../* @__PURE__ */ new Set([...remoteIds, ...localIds])])).buffer;
+    }
+    if (bytes === null) {
+      if (exists)
+        await this.adapter.trashLocal(full);
+    } else {
+      const parts = path.split("/");
+      let parent = this.app.vault.configDir;
+      for (const part of parts.slice(0, -1)) {
+        parent += "/" + part;
+        if (!await this.adapter.exists(parent))
+          await this.adapter.mkdir(parent);
+      }
+      await this.adapter.writeBinary(full, bytes);
+    }
+    this.files.delete(path);
+    this.reload = true;
+  }
+  async reconcile(choice) {
+    var _a, _b;
+    if (!this.ready)
+      return;
+    this.listed = false;
+    const key = await this.key(this.app.secretStorage.getSecret(this.secret));
+    const remote = await this.heads(key);
+    const local = await this.local();
+    const changes = [];
+    const rows = [];
+    const base = this.state.base;
+    const paths = /* @__PURE__ */ new Set([...local.keys(), ...remote.keys(), ...Object.keys(base)]);
+    for (const path of [...paths].sort((a, b) => Number(a === active) - Number(b === active))) {
+      const group = groupFor(path);
+      if (!group || !this.state.groups[group])
+        continue;
+      const here = (_a = local.get(path)) != null ? _a : null;
+      const heads = (_b = remote.get(path)) != null ? _b : [];
+      const prev = base[path];
+      const row = { path, local: here, remote: heads };
+      const pick = (choice == null ? void 0 : choice.row.path) === path ? choice : void 0;
+      if (pick && (pick.row.local !== here || pick.row.remote.map((h) => h.key).join() !== heads.map((h) => h.key).join()))
+        throw Error("Configuration changed during review");
+      const head = pick ? heads.find((h) => h.key === pick.key) : heads[0];
+      if (!pick && heads.length === 1 && (head == null ? void 0 : head.hash) === here) {
+        base[path] = { key: head.key, hash: here };
+        continue;
+      }
+      const push = pick ? pick.action === "share" : !prev && !heads.length || prev && heads.length === 1 && (head == null ? void 0 : head.key) === prev.key;
+      const pull = pick ? pick.action === "accept" : heads.length === 1 && (!prev && here === null || prev && prev.hash === here);
+      if (pull && head) {
+        const bytes = head.hash === null ? null : await this.open(key, head.blob + ".bin");
+        if (bytes && await digest(bytes) !== head.hash)
+          throw Error("Configuration digest mismatch");
+        await this.write(path, bytes, here);
+        if (heads.length === 1) {
+          base[path] = { key: head.key, hash: head.hash };
+          continue;
+        }
+        changes.push({ path, hash: head.hash, blob: head.blob, parents: heads.map((h) => h.key) });
+      } else if (push) {
+        const change = { path, hash: here, parents: heads.map((h) => h.key) };
+        if (here !== null) {
+          const bytes = await this.bytes(path);
+          if (await digest(bytes) !== here)
+            throw Error("Configuration changed during upload");
+          change.blob = crypto.randomUUID();
+          await this.seal(key, change.blob + ".bin", bytes);
+        }
+        changes.push(change);
+      } else
+        rows.push(row);
+    }
+    if (changes.length) {
+      const rev = crypto.randomUUID();
+      await this.seal(key, rev + ".rev", encoder.encode(JSON.stringify(changes)).buffer);
+      this.cache.set(rev + ".rev", changes);
+      for (const c of changes)
+        base[c.path] = { key: rev, hash: c.hash };
+    }
+    this.rows = rows;
+    this.listed = true;
   }
 };
 
@@ -1220,7 +1450,7 @@ function formatDate(ms) {
 var DELETE_GUARD_FLOOR = 10;
 var DELETE_GUARD_SHARE = 0.25;
 function findMassDeletions(plan, guard) {
-  var _a2, _b2;
+  var _a, _b;
   const appearedHere = /* @__PURE__ */ new Map();
   const appearedThere = /* @__PURE__ */ new Map();
   const goneHere = [];
@@ -1230,9 +1460,9 @@ function findMassDeletions(plan, guard) {
       tally(appearedHere, item.localRecord.md5);
     if (item.remoteRecord && !item.prevRemoteRecord)
       tally(appearedThere, item.remoteRecord.md5);
-    if (item.action === "delete_remote" /* DeleteRemote */ && !((_a2 = guard.approved) == null ? void 0 : _a2.local.has(item.path))) {
+    if (item.action === "delete_remote" /* DeleteRemote */ && !((_a = guard.approved) == null ? void 0 : _a.local.has(item.path))) {
       goneHere.push(item);
-    } else if (item.action === "delete_local" /* DeleteLocal */ && !((_b2 = guard.approved) == null ? void 0 : _b2.remote.has(item.path))) {
+    } else if (item.action === "delete_local" /* DeleteLocal */ && !((_b = guard.approved) == null ? void 0 : _b.remote.has(item.path))) {
       goneThere.push(item);
     }
   }
@@ -1272,11 +1502,11 @@ function settleUnfinished(plan, done, localSnapshot, remoteSnapshot) {
   }
 }
 function unexplained(items, destroyed, appeared) {
-  var _a2, _b2;
+  var _a, _b;
   const paths = [];
   for (const item of items) {
-    const md52 = (_a2 = destroyed(item)) == null ? void 0 : _a2.md5;
-    const left = md52 ? (_b2 = appeared.get(md52)) != null ? _b2 : 0 : 0;
+    const md52 = (_a = destroyed(item)) == null ? void 0 : _a.md5;
+    const left = md52 ? (_b = appeared.get(md52)) != null ? _b : 0 : 0;
     if (md52 && left > 0) {
       appeared.set(md52, left - 1);
       continue;
@@ -1286,10 +1516,10 @@ function unexplained(items, destroyed, appeared) {
   return paths;
 }
 function tally(counts, md52) {
-  var _a2;
+  var _a;
   if (!md52)
     return;
-  counts.set(md52, ((_a2 = counts.get(md52)) != null ? _a2 : 0) + 1);
+  counts.set(md52, ((_a = counts.get(md52)) != null ? _a : 0) + 1);
 }
 function revert(snapshot, path, prev) {
   if (prev)
@@ -1397,10 +1627,10 @@ function md5blk(bytes, offset) {
   return md5blks;
 }
 function rhex(n) {
-  const hex = "0123456789abcdef";
+  const hex2 = "0123456789abcdef";
   let s = "";
   for (let j = 0; j < 4; j++) {
-    s += hex.charAt(n >> j * 8 + 4 & 15) + hex.charAt(n >> j * 8 & 15);
+    s += hex2.charAt(n >> j * 8 + 4 & 15) + hex2.charAt(n >> j * 8 & 15);
   }
   return s;
 }
@@ -1660,17 +1890,17 @@ var SyncEngine = class {
    * list, and the disk has to still be there to say so.
    */
   async confirmGoneLocally(item, stats, hooks) {
-    var _a2, _b2;
+    var _a, _b;
     if (this.app.vault.getAbstractFileByPath(item.path)) {
       stats.skipped++;
       return false;
     }
     if (await this.onDisk(item.path)) {
-      (_a2 = this.halt) != null ? _a2 : this.halt = { kind: "stale-list", paths: [item.path] };
+      (_a = this.halt) != null ? _a : this.halt = { kind: "stale-list", paths: [item.path] };
       return false;
     }
     if (!await this.storageAvailable(hooks)) {
-      (_b2 = this.halt) != null ? _b2 : this.halt = { kind: "storage" };
+      (_b = this.halt) != null ? _b : this.halt = { kind: "storage" };
       return false;
     }
     return true;
@@ -1800,7 +2030,7 @@ var SyncEngine = class {
    * planned for it — so the file goes up exactly as a plan would send it.
    */
   urgentUpload(path, live) {
-    var _a2;
+    var _a;
     if (live.direction === "pull" /* Pull */)
       return null;
     const file = this.app.vault.getAbstractFileByPath(path);
@@ -1816,7 +2046,7 @@ var SyncEngine = class {
     } else if (live.remoteSnapshot[path]) {
       return null;
     }
-    const onDisk = (_a2 = live.remoteSnapshot[path]) != null ? _a2 : planned == null ? void 0 : planned.remoteRecord;
+    const onDisk = (_a = live.remoteSnapshot[path]) != null ? _a : planned == null ? void 0 : planned.remoteRecord;
     return {
       path,
       action: onDisk ? "upload_modified" /* UploadModified */ : "upload_new" /* UploadNew */,
@@ -2068,7 +2298,7 @@ var SyncEngine = class {
       return this.applyResolutions(plan, resolutions);
     }
     return plan.map((item) => {
-      var _a2, _b2;
+      var _a, _b;
       if (item.action !== "conflict" /* Conflict */)
         return item;
       let resolvedAction;
@@ -2080,8 +2310,8 @@ var SyncEngine = class {
           resolvedAction = item.remoteRecord ? "download_modified" /* DownloadModified */ : "delete_local" /* DeleteLocal */;
           break;
         case "newer_wins" /* NewerWins */: {
-          const lTime = ((_a2 = item.localRecord) == null ? void 0 : _a2.mtime) || 0;
-          const rTime = ((_b2 = item.remoteRecord) == null ? void 0 : _b2.mtime) || 0;
+          const lTime = ((_a = item.localRecord) == null ? void 0 : _a.mtime) || 0;
+          const rTime = ((_b = item.remoteRecord) == null ? void 0 : _b.mtime) || 0;
           if (lTime >= rTime) {
             resolvedAction = item.localRecord ? "upload_modified" /* UploadModified */ : "delete_remote" /* DeleteRemote */;
           } else {
@@ -2293,6 +2523,15 @@ var SyncStateManager = class {
   }
   /** Whether a file is left out of syncing by the user's patterns or size limit. */
   isExcluded(path, size, patterns, settings) {
+    var _a, _b;
+    if (path.split("/").some((part) => part.startsWith(".")) || path.startsWith("Sync/YandexDiskSync/"))
+      return true;
+    const ext = (_b = (_a = path.split(".").pop()) == null ? void 0 : _a.toLowerCase()) != null ? _b : "";
+    if (!["md", "canvas", "base"].includes(ext)) {
+      const kind = /^(jpg|jpeg|png|gif|webp|svg|bmp|heic|heif|avif|tiff?)$/.test(ext) ? "images" : /^(mp3|wav|flac|ogg|m4a|aac|opus)$/.test(ext) ? "audio" : /^(mov|mp4|mkv|avi|webm|m4v|ogv)$/.test(ext) ? "video" : ext === "pdf" ? "pdf" : "other";
+      if (!settings.files[kind])
+        return true;
+    }
     if (matchesExcludePattern(path, patterns))
       return true;
     return size / (1024 * 1024) > settings.maxFileSizeMB;
@@ -2475,10 +2714,10 @@ var SyncProgress = class {
     }
   }
   render(text) {
-    var _a2;
+    var _a;
     this.lastRenderAt = Date.now();
     this.lastText = text;
-    (_a2 = this.onUpdate) == null ? void 0 : _a2.call(this, text, this.lastFailure);
+    (_a = this.onUpdate) == null ? void 0 : _a.call(this, text, this.lastFailure);
     if (this.textEl)
       this.textEl.setText(text);
     if (this.errorEl) {
@@ -2493,25 +2732,72 @@ var import_obsidian6 = require("obsidian");
 var YaDiskSyncSettingTab = class extends import_obsidian6.PluginSettingTab {
   constructor(app, plugin) {
     super(app, plugin);
-    /** A remote folder being typed, not yet handed to the plugin. */
-    this.typedRemotePath = null;
     this.plugin = plugin;
   }
-  hide() {
-    this.commitRemotePath();
-    super.hide();
-  }
-  commitRemotePath() {
-    if (this.typedRemotePath === null)
-      return;
-    const value = this.typedRemotePath;
-    this.typedRemotePath = null;
-    this.plugin.applyRemotePath(value);
+  displayPlugins(container) {
+    const sync = this.plugin.pluginSync;
+    const panel = container.createDiv({ cls: "cortex-profiles" });
+    const run = async (action) => {
+      panel.querySelectorAll("button").forEach((button) => button.disabled = true);
+      try {
+        await action();
+      } catch (error) {
+        new import_obsidian6.Notice(t("error", { message: error instanceof Error ? error.message : String(error) }));
+      } finally {
+        panel.empty();
+        draw();
+      }
+    };
+    const draw = () => {
+      var _a, _b;
+      new import_obsidian6.Setting(panel).setName(t("plugins.files")).setHeading();
+      for (const type of ["images", "audio", "video", "pdf", "other"]) {
+        new import_obsidian6.Setting(panel).setName(t(`plugins.${type}`)).addToggle((toggle) => toggle.setValue(this.plugin.settings.files[type]).onChange(async (value) => {
+          this.plugin.settings.files[type] = value;
+          await this.plugin.saveSettings();
+        }));
+      }
+      new import_obsidian6.Setting(panel).setName(t("plugins.title")).setHeading();
+      const key = new import_obsidian6.Setting(panel).setName(t("plugins.key")).setDesc(t("plugins.help"));
+      if (sync.ready) {
+        key.addButton((b) => b.setButtonText(t("plugins.copy")).onClick(() => run(async () => {
+          await sync.copyKey();
+          new import_obsidian6.Notice(t("plugins.copied"));
+        })));
+      } else {
+        let value = "";
+        key.addText((input) => {
+          input.inputEl.type = "password";
+          input.inputEl.autocomplete = "off";
+          input.onChange((v) => value = v.trim());
+        }).addButton((b) => b.setButtonText(t("plugins.connect")).onClick(() => {
+          if (value)
+            void run(() => sync.setKey(value));
+        })).addButton((b) => b.setButtonText(t("plugins.create")).onClick(() => run(() => sync.setKey(""))));
+      }
+      panel.createEl("p", { text: t("plugins.hint"), cls: "setting-item-description" });
+      for (const group of groups) {
+        new import_obsidian6.Setting(panel).setName(t(`plugins.${group}`)).addToggle((toggle) => toggle.setValue(sync.state.groups[group]).onChange(async (value) => {
+          sync.setGroup(group, value);
+          await this.plugin.saveSettings();
+        }));
+      }
+      if (!sync.ready)
+        return;
+      new import_obsidian6.Setting(panel).setDesc(sync.reload ? t("plugins.reload") : "").addButton((b) => b.setButtonText(t("plugins.refresh")).onClick(() => run(() => this.plugin.reviewPlugins())));
+      for (const row of sync.rows) {
+        const resolve = (action, key2) => run(() => this.plugin.reviewPlugins(row, action, key2));
+        new import_obsidian6.Setting(panel).setName(row.path).setDesc(t("plugins.conflict")).addButton((b) => b.setButtonText(t("plugins.share")).onClick(() => resolve("share")));
+        for (const head of row.remote)
+          new import_obsidian6.Setting(panel).setName((_b = (_a = head.hash) == null ? void 0 : _a.slice(0, 12)) != null ? _b : "\u2205").addButton((b) => b.setButtonText(t("plugins.apply")).onClick(() => resolve("accept", head.key)));
+      }
+    };
+    draw();
   }
   display() {
     const { containerEl } = this;
     containerEl.empty();
-    containerEl.addClass("yadisk-sync-settings");
+    containerEl.addClass("cortex-yadisk-sync-settings");
     setLanguage(this.plugin.settings.language);
     new import_obsidian6.Setting(containerEl).setName(t("language.name")).setDesc(t("language.desc")).addDropdown(
       (dd) => dd.addOption("auto" /* Auto */, t("language.auto")).addOption("en" /* English */, "English").addOption("ru" /* Russian */, "\u0420\u0443\u0441\u0441\u043A\u0438\u0439").setValue(this.plugin.settings.language).onChange((value) => {
@@ -2522,72 +2808,25 @@ var YaDiskSyncSettingTab = class extends import_obsidian6.PluginSettingTab {
       })
     );
     new import_obsidian6.Setting(containerEl).setName(t("auth.heading")).setHeading();
-    const isAuthorized = !!this.plugin.settings.accessToken;
-    if (!isAuthorized) {
-      const authSetting = new import_obsidian6.Setting(containerEl).setName(t("auth.signIn")).setDesc(t("auth.signInDesc"));
-      authSetting.addButton(
-        (btn) => btn.setButtonText(t("auth.signIn")).setCta().onClick(() => {
-          const url = this.plugin.client.getAuthUrl();
-          window.open(url);
-        })
-      );
-      const codeSetting = new import_obsidian6.Setting(containerEl).setName(t("auth.code")).setDesc(t("auth.codeDesc"));
-      let codeValue = "";
-      codeSetting.addText(
-        (text) => text.setPlaceholder(t("auth.codePlaceholder")).onChange((value) => {
-          codeValue = value.trim();
-        })
-      );
-      codeSetting.addButton(
-        (btn) => btn.setButtonText(t("auth.confirm")).onClick(async () => {
-          if (!codeValue) {
-            new import_obsidian6.Notice(t("auth.enterCode"));
-            return;
-          }
-          try {
-            btn.setButtonText("...");
-            btn.buttonEl.disabled = true;
-            await this.plugin.client.exchangeCode(codeValue);
-            new import_obsidian6.Notice(t("auth.success"));
-            await this.plugin.saveSettings();
-            this.display();
-          } catch (e) {
-            new import_obsidian6.Notice(t("error", { message: e instanceof Error ? e.message : String(e) }));
-            btn.setButtonText(t("auth.confirm"));
-            btn.buttonEl.disabled = false;
-          }
-        })
-      );
-    } else {
+    new import_obsidian6.Setting(containerEl).setName(t("auth.secret", { token: this.plugin.tokenName })).setDesc(t("auth.instructions"));
+    if (this.plugin.hasToken) {
       new import_obsidian6.Setting(containerEl).setName(t("auth.account")).setDesc(t("auth.authorized")).addButton(
         (btn) => btn.setButtonText(t("auth.check")).onClick(async () => {
-          var _a2, _b2;
+          var _a, _b;
           try {
             const info = await this.plugin.client.getDiskInfo();
-            const login = ((_a2 = info.user) == null ? void 0 : _a2.display_name) || ((_b2 = info.user) == null ? void 0 : _b2.login) || "\u2014";
+            const login = ((_a = info.user) == null ? void 0 : _a.display_name) || ((_b = info.user) == null ? void 0 : _b.login) || "\u2014";
             const freeGB = ((info.total_space - info.used_space) / (1024 * 1024 * 1024)).toFixed(2);
             new import_obsidian6.Notice(t("auth.free", { login, free: freeGB }));
           } catch (e) {
             new import_obsidian6.Notice(t("error", { message: e instanceof Error ? e.message : String(e) }));
           }
         })
-      ).addButton(
-        (btn) => btn.setButtonText(t("auth.signOut")).setWarning().onClick(async () => {
-          this.plugin.settings.accessToken = "";
-          this.plugin.settings.refreshToken = "";
-          this.plugin.settings.tokenExpiresAt = 0;
-          await this.plugin.saveSettings();
-          this.display();
-        })
       );
     }
+    this.displayPlugins(containerEl);
     new import_obsidian6.Setting(containerEl).setName(t("sync.heading")).setHeading();
-    new import_obsidian6.Setting(containerEl).setName(t("remote.name")).setDesc(t("remote.desc")).addText((text) => {
-      text.setPlaceholder("/vault").setValue(this.plugin.settings.remotePath).onChange((value) => {
-        this.typedRemotePath = value;
-      });
-      text.inputEl.addEventListener("change", () => this.commitRemotePath());
-    });
+    new import_obsidian6.Setting(containerEl).setName(t("remote.name")).setDesc(this.plugin.settings.remotePath);
     new import_obsidian6.Setting(containerEl).setName(t("direction.name")).addDropdown(
       (dd) => dd.addOption("bidirectional" /* Bidirectional */, t("direction.bidirectional")).addOption("push" /* Push */, t("direction.push")).addOption("pull" /* Pull */, t("direction.pull")).setValue(this.plugin.settings.syncDirection).onChange((value) => {
         this.plugin.settings.syncDirection = value;
@@ -2844,13 +3083,13 @@ var SyncQueue = class {
     this.notify();
   }
   planned(items) {
-    var _a2;
+    var _a;
     this.stage = "transferring";
     this.entries = items.map((item) => ({ path: item.path, action: item.action, status: "pending" }));
     this.byPath = new Map(this.entries.map((entry) => [entry.path, entry]));
     this.pendingPerAction.clear();
     for (const entry of this.entries) {
-      this.pendingPerAction.set(entry.action, ((_a2 = this.pendingPerAction.get(entry.action)) != null ? _a2 : 0) + 1);
+      this.pendingPerAction.set(entry.action, ((_a = this.pendingPerAction.get(entry.action)) != null ? _a : 0) + 1);
     }
     this.firstPending = 0;
     this.startedCount = 0;
@@ -2858,7 +3097,7 @@ var SyncQueue = class {
     this.notify();
   }
   expedited(item) {
-    var _a2;
+    var _a;
     this.localChanges.delete(item.path);
     const existing = this.byPath.get(item.path);
     if ((existing == null ? void 0 : existing.status) === "pending") {
@@ -2868,17 +3107,17 @@ var SyncQueue = class {
     const entry = { path: item.path, action: item.action, status: "pending" };
     this.entries.push(entry);
     this.byPath.set(item.path, entry);
-    this.pendingPerAction.set(entry.action, ((_a2 = this.pendingPerAction.get(entry.action)) != null ? _a2 : 0) + 1);
+    this.pendingPerAction.set(entry.action, ((_a = this.pendingPerAction.get(entry.action)) != null ? _a : 0) + 1);
     this.notify();
   }
   started(item) {
-    var _a2;
+    var _a;
     const entry = this.byPath.get(item.path);
     if (!entry || entry.status !== "pending")
       return;
     entry.status = "active";
     this.startedCount++;
-    this.pendingPerAction.set(entry.action, ((_a2 = this.pendingPerAction.get(entry.action)) != null ? _a2 : 1) - 1);
+    this.pendingPerAction.set(entry.action, ((_a = this.pendingPerAction.get(entry.action)) != null ? _a : 1) - 1);
     this.notify();
   }
   finished(item, error) {
@@ -2917,10 +3156,10 @@ var SyncQueue = class {
   pendingGroups() {
     const local = this.localByAction();
     return QUEUE_GROUP_ORDER.map((action) => {
-      var _a2, _b2, _c;
+      var _a, _b, _c;
       return {
         action,
-        count: ((_a2 = this.pendingPerAction.get(action)) != null ? _a2 : 0) + ((_c = (_b2 = local.get(action)) == null ? void 0 : _b2.length) != null ? _c : 0)
+        count: ((_a = this.pendingPerAction.get(action)) != null ? _a : 0) + ((_c = (_b = local.get(action)) == null ? void 0 : _b.length) != null ? _c : 0)
       };
     }).filter((group) => group.count > 0);
   }
@@ -2930,16 +3169,16 @@ var SyncQueue = class {
    * are left out.
    */
   remaining() {
-    var _a2;
+    var _a;
     const counts = /* @__PURE__ */ new Map();
     for (const { action, count } of this.pendingGroups()) {
       const kind = REMAINING_KINDS[action];
       if (kind)
-        counts.set(kind, ((_a2 = counts.get(kind)) != null ? _a2 : 0) + count);
+        counts.set(kind, ((_a = counts.get(kind)) != null ? _a : 0) + count);
     }
     return REMAINING_ORDER.filter((kind) => counts.has(kind)).map((kind) => {
-      var _a3;
-      return { kind, count: (_a3 = counts.get(kind)) != null ? _a3 : 0 };
+      var _a2;
+      return { kind, count: (_a2 = counts.get(kind)) != null ? _a2 : 0 };
     });
   }
   /**
@@ -2948,13 +3187,13 @@ var SyncQueue = class {
    * is shown once, as the sync's.
    */
   localByAction() {
-    var _a2, _b2;
+    var _a, _b;
     const result = /* @__PURE__ */ new Map();
     for (const [path, kind] of [...this.localChanges].reverse()) {
-      if (((_a2 = this.byPath.get(path)) == null ? void 0 : _a2.status) === "pending")
+      if (((_a = this.byPath.get(path)) == null ? void 0 : _a.status) === "pending")
         continue;
       const action = LOCAL_CHANGE_ACTIONS[kind];
-      const list = (_b2 = result.get(action)) != null ? _b2 : [];
+      const list = (_b = result.get(action)) != null ? _b : [];
       list.push({ path, kind });
       result.set(action, list);
     }
@@ -2964,12 +3203,12 @@ var SyncQueue = class {
    * Up to `limit` items not yet started, in the order they will start;
    * only those of `action` if given.
    */
-  pending(limit, action) {
+  pending(limit2, action) {
     while (this.firstPending < this.entries.length && this.entries[this.firstPending].status !== "pending") {
       this.firstPending++;
     }
     const result = [];
-    for (let i = this.firstPending; i < this.entries.length && result.length < limit; i++) {
+    for (let i = this.firstPending; i < this.entries.length && result.length < limit2; i++) {
       const entry = this.entries[i];
       if (entry.status === "pending" && (action === void 0 || entry.action === action))
         result.push(entry);
@@ -2993,8 +3232,8 @@ var import_obsidian9 = require("obsidian");
 
 // src/icon.ts
 var import_obsidian7 = require("obsidian");
-var SYNC_ICON = "yadisk-sync";
-var ARROWS = '<g class="yadisk-sync-arrows"><g transform="scale(4.1667)" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></g></g>';
+var SYNC_ICON = "cortex-yadisk-sync";
+var ARROWS = '<g class="cortex-yadisk-sync-arrows"><g transform="scale(4.1667)" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></g></g>';
 var LETTER = '<text x="53" y="48" text-anchor="middle" dominant-baseline="central" font-size="38" font-weight="700" fill="currentColor" stroke="none" style="font-family: var(--font-interface), sans-serif">\u042F</text>';
 function registerSyncIcon() {
   (0, import_obsidian7.addIcon)(SYNC_ICON, ARROWS + LETTER);
@@ -3028,7 +3267,7 @@ function renderRemaining(parent, queue) {
 }
 
 // src/queue-view.ts
-var QUEUE_VIEW_TYPE = "yadisk-sync-queue";
+var QUEUE_VIEW_TYPE = "cortex-yadisk-sync-queue";
 var QUEUE_VIEW_ICON = SYNC_ICON;
 var PENDING_SHOWN = 50;
 var RENDER_INTERVAL_MS2 = 250;
@@ -3108,8 +3347,8 @@ var QueueView = class extends import_obsidian9.ItemView {
     this.render();
   }
   async onClose() {
-    var _a2;
-    (_a2 = this.unsubscribe) == null ? void 0 : _a2.call(this);
+    var _a;
+    (_a = this.unsubscribe) == null ? void 0 : _a.call(this);
     this.unsubscribe = null;
     if (this.renderTimer !== null)
       window.clearTimeout(this.renderTimer);
@@ -3170,10 +3409,10 @@ var QueueView = class extends import_obsidian9.ItemView {
         this.plugin.syncNow();
       });
     }
-    const active = queue.active();
-    if (active.length > 0) {
-      this.section(el, t("queue.now", { count: active.length }), (list) => {
-        for (const entry of active)
+    const active2 = queue.active();
+    if (active2.length > 0) {
+      this.section(el, t("queue.now", { count: active2.length }), (list) => {
+        for (const entry of active2)
           this.row(list, entry);
       });
     }
@@ -3202,7 +3441,7 @@ var QueueView = class extends import_obsidian9.ItemView {
   }
   /** One kind of waiting file: a line with the count, the files once opened. */
   group(list, action, count) {
-    var _a2;
+    var _a;
     const { details, summary, open } = this.collapsible(list, action, "yadisk-queue-group");
     summary.addClass("yadisk-queue-group-summary");
     (0, import_obsidian9.setIcon)(summary.createSpan({ cls: "yadisk-queue-icon" }), ACTION_ICONS[action]);
@@ -3212,7 +3451,7 @@ var QueueView = class extends import_obsidian9.ItemView {
     if (!open)
       return;
     const files = details.createDiv({ cls: "yadisk-queue-list" });
-    const local = ((_a2 = this.plugin.queue.localByAction().get(action)) != null ? _a2 : []).slice(0, PENDING_SHOWN);
+    const local = ((_a = this.plugin.queue.localByAction().get(action)) != null ? _a : []).slice(0, PENDING_SHOWN);
     for (const { path, kind } of local)
       this.localRow(files, path, kind);
     for (const entry of this.plugin.queue.pending(PENDING_SHOWN - local.length, action))
@@ -3501,8 +3740,6 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
     this.pauseNotice = null;
     this.pauseNoticeAt = 0;
     this.pauseModal = null;
-    /** A remote folder entered while a sync was running, applied once it ends. */
-    this.pendingRemotePath = null;
     /** The one error notice on screen; see showError. */
     this.errorNotice = null;
     /**
@@ -3513,46 +3750,61 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
     this.saveSettingsSoon = debounce(() => {
       void this.saveSettings();
     }, SETTINGS_SAVE_DELAY);
+    this.tokenName = "";
+    this.hasToken = false;
+    this.pluginError = false;
   }
   async onload() {
-    var _a2, _b2, _c, _d;
+    var _a, _b, _c, _d, _e, _f, _g;
+    const vault = this.app.vault.getName();
+    if (!["Personal", "Cortex", "Cortex-Pilot"].includes(vault)) {
+      new import_obsidian11.Notice("Cortex Sync \xB7 Personal / Cortex / Cortex-Pilot");
+      return;
+    }
+    const pilot = vault === "Cortex-Pilot";
+    if (!pilot) {
+      const enabled = (_a = this.app.plugins) == null ? void 0 : _a.enabledPlugins;
+      if (!enabled || ["yadisk-sync", "yandex-disk-sync"].some((id) => enabled.has(id))) {
+        new import_obsidian11.Notice("Cortex Sync \xB7 Disable Yandex Disk Sync first / \u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u043E\u0442\u043A\u043B\u044E\u0447\u0438 Yandex Disk Sync");
+        return;
+      }
+    }
+    const remote = pilot ? "/Cortex-Pilot" : "/Cortex";
+    this.tokenName = pilot ? "cortex-pilot-token" : "cortex-token";
     const data = await this.loadData();
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, (_a2 = data == null ? void 0 : data.settings) != null ? _a2 : {});
+    this.settings = { ...DEFAULT_SETTINGS };
+    for (const key of Object.keys(DEFAULT_SETTINGS)) {
+      if ((data == null ? void 0 : data.settings) && Object.prototype.hasOwnProperty.call(data.settings, key)) {
+        Object.assign(this.settings, { [key]: Reflect.get(data.settings, key) });
+      }
+    }
+    this.settings.remotePath = remote;
+    this.settings.files = { ...DEFAULT_SETTINGS.files, ...this.settings.files };
     this.settings.concurrency = clampConcurrency(this.settings.concurrency);
     this.settings.deleteConfirmThreshold = clampThreshold(this.settings.deleteConfirmThreshold);
-    this.settings.remotePath = normalizeRemotePath(this.settings.remotePath || DEFAULT_SETTINGS.remotePath);
-    const legacyMinutes = (_b2 = data == null ? void 0 : data.settings) == null ? void 0 : _b2.autoSyncInterval;
-    if (((_c = data == null ? void 0 : data.settings) == null ? void 0 : _c.autoSyncSeconds) === void 0 && typeof legacyMinutes === "number") {
-      this.settings.autoSyncSeconds = Math.max(0, legacyMinutes) * 60;
-    }
-    delete this.settings.autoSyncInterval;
     setLanguage(this.settings.language);
-    this.client = new YandexDiskClient(
-      this.settings.accessToken,
-      this.settings.remotePath,
-      this.settings.refreshToken,
-      this.settings.tokenExpiresAt
-    );
-    this.client.onTokenRefresh((accessToken, refreshToken, expiresAt) => {
-      this.settings.accessToken = accessToken;
-      this.settings.refreshToken = refreshToken;
-      this.settings.tokenExpiresAt = expiresAt;
-      void this.saveSettings();
-    });
+    const token = (_c = (_b = this.app.secretStorage.getSecret(this.tokenName)) == null ? void 0 : _b.trim()) != null ? _c : "";
+    this.hasToken = token.length > 0;
+    this.client = new YandexDiskClient(token, this.settings.remotePath);
+    const previous = ((_d = data == null ? void 0 : data.settings) == null ? void 0 : _d.remotePath) === remote ? data.configSync : void 0;
+    this.pluginSync = new PluginSync(this.app, this.client, {
+      base: (_e = previous == null ? void 0 : previous.base) != null ? _e : {},
+      groups: { ...defaultGroups, ...previous == null ? void 0 : previous.groups }
+    }, remote);
     this.stateManager = new SyncStateManager(this.app);
-    if (data) {
+    if (((_f = data == null ? void 0 : data.settings) == null ? void 0 : _f.remotePath) === remote) {
       this.stateManager.loadFromData(data);
     }
-    this.lastRevision = (_d = this.stateManager.getState().revision) != null ? _d : null;
+    this.lastRevision = (_g = this.stateManager.getState().revision) != null ? _g : null;
     this.addSettingTab(new YaDiskSyncSettingTab(this.app, this));
     registerSyncIcon();
     this.registerView(QUEUE_VIEW_TYPE, (leaf) => new QueueView(leaf, this));
     this.addRibbonIcon(QUEUE_VIEW_ICON, t("ribbon.sync"), () => {
-      var _a3;
+      var _a2;
       void this.openQueueView();
       if (!this.syncInProgress)
         void this.runSync();
-      (_a3 = this.currentProgress) == null ? void 0 : _a3.reopen();
+      (_a2 = this.currentProgress) == null ? void 0 : _a2.reopen();
     });
     this.addCommand({
       id: "sync-now",
@@ -3615,15 +3867,16 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
       this.registerEvent(
         this.app.vault.on("rename", (file, oldPath) => this.onFileChange(file, "renamed", oldPath))
       );
-      if (this.settings.syncOnStartup && this.settings.accessToken) {
-        window.setTimeout(() => {
+      if (this.settings.syncOnStartup && this.hasToken) {
+        const startup = window.setTimeout(() => {
           void this.runSync(void 0, "auto");
         }, 3e3);
+        this.register(() => window.clearTimeout(startup));
       }
     });
   }
   onunload() {
-    var _a2, _b2, _c;
+    var _a, _b, _c;
     if (this.autoSyncIntervalId !== null) {
       window.clearInterval(this.autoSyncIntervalId);
     }
@@ -3633,8 +3886,8 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
     if (this.statusBarTimer !== null) {
       window.clearTimeout(this.statusBarTimer);
     }
-    (_a2 = this.pauseNotice) == null ? void 0 : _a2.hide();
-    (_b2 = this.pauseModal) == null ? void 0 : _b2.close();
+    (_a = this.pauseNotice) == null ? void 0 : _a.hide();
+    (_b = this.pauseModal) == null ? void 0 : _b.close();
     (_c = this.errorNotice) == null ? void 0 : _c.hide();
   }
   /**
@@ -3643,19 +3896,19 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
    * stacking up, and a clean sync takes it away.
    */
   showError(text) {
-    var _a2;
-    (_a2 = this.errorNotice) == null ? void 0 : _a2.hide();
+    var _a;
+    (_a = this.errorNotice) == null ? void 0 : _a.hide();
     this.errorNotice = new import_obsidian11.Notice(text, 0);
   }
   clearError() {
-    var _a2;
-    (_a2 = this.errorNotice) == null ? void 0 : _a2.hide();
+    var _a;
+    (_a = this.errorNotice) == null ? void 0 : _a.hide();
     this.errorNotice = null;
   }
   onFileChange(file, kind, oldPath) {
-    if (!this.settings.accessToken)
+    if (!this.hasToken)
       return;
-    if (matchesExcludePattern(file.path, this.settings.excludePatterns))
+    if (this.stateManager.excludes(file.path, file instanceof import_obsidian11.TFile ? file.stat.size : 0, this.settings))
       return;
     if (this.consumeSelfWrite(file.path))
       return;
@@ -3670,11 +3923,11 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
       window.clearTimeout(this.debouncedSyncTimer);
     }
     this.debouncedSyncTimer = window.setTimeout(() => {
-      var _a2;
+      var _a;
       this.debouncedSyncTimer = null;
       if (this.syncInProgress) {
         const sendable = [...this.queue.localChanges].filter(([, kind]) => kind !== "deleted").map(([path]) => path);
-        (_a2 = this.currentEngine) == null ? void 0 : _a2.expedite(sendable);
+        (_a = this.currentEngine) == null ? void 0 : _a.expedite(sendable);
         this.scheduleDebouncedSync();
         return;
       }
@@ -3703,40 +3956,13 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
     const stateData = this.stateManager ? this.stateManager.getDataToSave() : {};
     await this.saveData({
       settings: this.settings,
+      configSync: this.pluginSync.state,
       ...stateData
     });
-    if (this.client) {
-      this.client.setToken(this.settings.accessToken);
-      this.client.setRemotePath(this.settings.remotePath);
-      this.client.setRefreshToken(this.settings.refreshToken, this.settings.tokenExpiresAt);
-    }
   }
   /** Debounced write, for settings-tab edits. */
   queueSaveSettings() {
     this.saveSettingsSoon();
-  }
-  /**
-   * Points syncing at another remote folder. Takes effect between syncs,
-   * never during one: a run reads the folder once when it starts, and the
-   * client moving on mid-run would send the rest of its transfers elsewhere.
-   * Kept out of the settings until then, since every save hands the
-   * settings' folder to the client.
-   */
-  applyRemotePath(value) {
-    const next = normalizeRemotePath(value.trim() || DEFAULT_SETTINGS.remotePath);
-    if (this.syncInProgress) {
-      this.pendingRemotePath = next;
-      return;
-    }
-    if (next === normalizeRemotePath(this.settings.remotePath))
-      return;
-    this.settings.remotePath = next;
-    this.client.setRemotePath(next);
-    if (this.pause) {
-      this.leavePause();
-      this.updateStatusBar("idle");
-    }
-    void this.saveSettings();
   }
   setupAutoSync() {
     if (this.autoSyncIntervalId !== null) {
@@ -3744,7 +3970,7 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
       this.autoSyncIntervalId = null;
     }
     this.queue.nextCheckAt = null;
-    if (this.settings.autoSyncSeconds > 0 && this.settings.accessToken) {
+    if (this.settings.autoSyncSeconds > 0 && this.hasToken) {
       const ms = this.settings.autoSyncSeconds * 1e3;
       this.queue.nextCheckAt = Date.now() + ms;
       this.autoSyncIntervalId = this.registerInterval(
@@ -3762,9 +3988,9 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
     this.queue.notify();
   }
   async openQueueView() {
-    var _a2;
+    var _a;
     const { workspace } = this.app;
-    let leaf = (_a2 = workspace.getLeavesOfType(QUEUE_VIEW_TYPE)[0]) != null ? _a2 : null;
+    let leaf = (_a = workspace.getLeavesOfType(QUEUE_VIEW_TYPE)[0]) != null ? _a : null;
     if (!leaf) {
       leaf = workspace.getLeftLeaf(false);
       if (!leaf)
@@ -3776,6 +4002,24 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
   syncNow() {
     void this.runSync();
   }
+  async reviewPlugins(row, action, key) {
+    if (!this.hasToken || this.syncInProgress || this.pause || !this.app.workspace.layoutReady || this.settings.syncDirection !== "bidirectional" /* Bidirectional */)
+      throw Error(t("plugins.unavailable"));
+    this.syncInProgress = true;
+    try {
+      if (!await this.vaultStorageAvailable())
+        throw Error(t("plugins.unavailable"));
+      await this.pluginSync.reconcile(row && action ? { row, action, key } : void 0);
+      await this.saveSettings();
+      this.pluginError = false;
+    } catch (error) {
+      this.pluginError = true;
+      throw error;
+    } finally {
+      this.syncInProgress = false;
+      this.renderStatusBar();
+    }
+  }
   /**
    * Decides whether the tick is worth a full sync.
    *
@@ -3784,7 +4028,7 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
    * vault costs hundreds and takes longer than the interval itself.
    */
   async autoSyncTick() {
-    if (!this.settings.accessToken)
+    if (!this.hasToken)
       return;
     if (this.pause) {
       this.remindPause();
@@ -3804,8 +4048,18 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
         return;
       }
       const probe = await this.probeRemote();
-      if (probe === "unchanged")
+      if (probe === "unchanged") {
+        if (this.settings.syncDirection === "bidirectional" /* Bidirectional */ && !this.syncInProgress) {
+          try {
+            if (this.pluginError || await this.pluginSync.dirty())
+              await this.reviewPlugins();
+          } catch (e) {
+            this.pluginError = true;
+            this.renderStatusBar();
+          }
+        }
         return;
+      }
       if (probe === "unknown" && sinceFullSync < NO_REVISION_MIN_INTERVAL_MS)
         return;
       await this.runSync(void 0, "auto", false);
@@ -3844,9 +4098,9 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
    * has not arrived; slow on a large vault, so the indicator shows at once.
    */
   runFullSync() {
-    var _a2;
+    var _a;
     void this.runSync(void 0, "manual", false, void 0, true);
-    (_a2 = this.currentProgress) == null ? void 0 : _a2.reopen();
+    (_a = this.currentProgress) == null ? void 0 : _a.reopen();
   }
   async runSync(directionOverride, trigger = "manual", remoteUnchangedHint, decision, full = false) {
     if (this.syncInProgress) {
@@ -3854,8 +4108,8 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
         this.showSyncStatus();
       return;
     }
-    if (!this.settings.accessToken) {
-      new import_obsidian11.Notice(t("notice.authorizeFirst"));
+    if (!this.hasToken) {
+      new import_obsidian11.Notice(t("notice.authorizeFirst", { token: this.tokenName }));
       return;
     }
     if (!this.app.workspace.layoutReady) {
@@ -3931,6 +4185,14 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
         this.lastRevision = null;
       }
       this.stateManager.setRevision(this.lastRevision);
+      if (complete && (directionOverride != null ? directionOverride : this.settings.syncDirection) === "bidirectional" /* Bidirectional */) {
+        try {
+          await this.pluginSync.reconcile();
+          this.pluginError = false;
+        } catch (e) {
+          this.pluginError = true;
+        }
+      }
       await this.saveSettings();
       if (this.pause)
         this.leavePause();
@@ -3954,11 +4216,6 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
       this.currentEngine = null;
       this.queue.end();
       this.refreshQueue();
-      if (this.pendingRemotePath !== null) {
-        const next = this.pendingRemotePath;
-        this.pendingRemotePath = null;
-        this.applyRemotePath(next);
-      }
     }
   }
   /**
@@ -3970,8 +4227,8 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
    * the vault's path once its drive is unmounted.
    */
   async vaultStorageAvailable() {
-    var _a2;
-    const dir = (_a2 = this.manifest.dir) != null ? _a2 : `${this.app.vault.configDir}/plugins/${this.manifest.id}`;
+    var _a;
+    const dir = (_a = this.manifest.dir) != null ? _a : `${this.app.vault.configDir}/plugins/${this.manifest.id}`;
     const marker = `${dir}/manifest.json`;
     for (let attempt = 1; attempt <= STORAGE_CHECK_ATTEMPTS; attempt++) {
       const found = await resolveWithin(this.app.vault.adapter.exists(marker), STORAGE_CHECK_TIMEOUT_MS);
@@ -3994,19 +4251,19 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
       this.openPauseReview();
   }
   leavePause() {
-    var _a2, _b2;
+    var _a, _b;
     this.pause = null;
     this.refreshQueue();
-    (_a2 = this.pauseNotice) == null ? void 0 : _a2.hide();
+    (_a = this.pauseNotice) == null ? void 0 : _a.hide();
     this.pauseNotice = null;
-    (_b2 = this.pauseModal) == null ? void 0 : _b2.close();
+    (_b = this.pauseModal) == null ? void 0 : _b.close();
     this.pauseModal = null;
   }
   announcePause() {
-    var _a2;
+    var _a;
     if (!this.pause)
       return;
-    (_a2 = this.pauseNotice) == null ? void 0 : _a2.hide();
+    (_a = this.pauseNotice) == null ? void 0 : _a.hide();
     this.pauseNotice = showPauseNotice(
       describeBlock(this.pause.block, this.pause.partial),
       () => this.openPauseReview()
@@ -4024,7 +4281,7 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
     this.announcePause();
   }
   openPauseReview() {
-    var _a2;
+    var _a;
     const pause = this.pause;
     if (!pause)
       return;
@@ -4032,7 +4289,7 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
     const syncAgain = (decision) => {
       void this.runSync(pause.direction, "manual", void 0, decision);
     };
-    (_a2 = this.pauseModal) == null ? void 0 : _a2.close();
+    (_a = this.pauseModal) == null ? void 0 : _a.close();
     this.pauseModal = new PauseModal(
       this.app,
       pause.block,
@@ -4096,7 +4353,7 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
     this.updateStatusBar("idle");
     if (trigger !== "manual")
       return;
-    new import_obsidian11.Notice(moved > 0 ? t("result.complete", { counts }) : t("result.upToDate"));
+    new import_obsidian11.Notice(this.pluginError || this.pluginSync.pending ? t("plugins.review") : moved > 0 ? t("result.complete", { counts }) : t("result.upToDate"));
   }
   /** Re-shows the progress indicator after it was dismissed, or the review when on hold. */
   showSyncStatus() {
@@ -4130,15 +4387,15 @@ var YaDiskSyncPlugin = class extends import_obsidian11.Plugin {
     }, STATUS_BAR_INTERVAL_MS);
   }
   renderStatusBar() {
-    var _a2;
+    var _a;
     const el = this.statusBarEl;
     if (!el)
       return;
     el.empty();
-    (_a2 = this.statusBarButtonEl) == null ? void 0 : _a2.toggleClass("is-syncing", this.statusBarState === "syncing");
+    (_a = this.statusBarButtonEl) == null ? void 0 : _a.toggleClass("is-syncing", this.statusBarState === "syncing");
     switch (this.statusBarState) {
       case "idle":
-        el.setText(t("status.synced"));
+        el.setText(this.pluginError || this.pluginSync.pending ? t("plugins.review") : this.pluginSync.reload ? t("plugins.reload") : t("status.synced"));
         break;
       case "syncing":
         if (this.queue.stage === "transferring") {

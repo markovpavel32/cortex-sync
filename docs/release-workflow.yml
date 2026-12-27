@@ -19,10 +19,12 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
 
       - run: npm ci
@@ -59,11 +61,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="$GITHUB_REF_NAME"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            # Notes were written by hand; only replace the binaries.
-            gh release upload "$tag" main.js manifest.json styles.css --clobber
-          else
-            # Left as a draft so release notes can be written before it goes out.
-            gh release create "$tag" main.js manifest.json styles.css \
-              --title "$tag" --draft --notes "Draft — replace with release notes."
-          fi
+          gh release create "$tag" main.js manifest.json styles.css \
+            --verify-tag --title "Cortex Sync $tag" \
+            --notes "BRAT: $GITHUB_REPOSITORY — https://github.com/$GITHUB_REPOSITORY#readme"

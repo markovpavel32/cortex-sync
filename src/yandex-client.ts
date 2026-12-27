@@ -1,11 +1,9 @@
 import { requestUrl, RequestUrlParam, RequestUrlResponse } from "obsidian";
 import { t } from "./i18n";
-import { YaDiskResource, YaDiskDiskInfo, YaDiskLink, YaDiskTokenResponse, FileRecord } from "./types";
+import { YaDiskResource, YaDiskDiskInfo, YaDiskLink, FileRecord } from "./types";
 import { normalizePath, normalizeRemotePath, isoToTimestamp, Semaphore } from "./utils";
-import { getClientId, getClientSecret } from "./credentials";
 
 const API_BASE = "https://cloud-api.yandex.net/v1/disk";
-const OAUTH_BASE = "https://oauth.yandex.ru";
 const MAX_RETRIES = 3;
 
 /**
@@ -72,7 +70,6 @@ function stripDiskPrefix(path: string): string {
 }
 
 export class YandexDiskClient {
-	private onTokenRefreshed: ((token: string, refresh: string, expiresAt: number) => void) | null = null;
 
 	/**
 	 * Remote directories known to exist. Seeded by {@link listAllRecursive} and
@@ -96,27 +93,8 @@ export class YandexDiskClient {
 	constructor(
 		private token: string,
 		private remotePath: string,
-		private refreshTokenValue: string = "",
-		private tokenExpiresAt: number = 0,
 	) {
-		// Normalized up front so a later setRemotePath with the same logical
-		// path is a no-op and does not drop the folder cache mid-sync.
 		this.remotePath = normalizeRemotePath(remotePath);
-	}
-
-	setToken(token: string): void {
-		this.token = token;
-	}
-
-	setRefreshToken(refreshToken: string, expiresAt: number): void {
-		this.refreshTokenValue = refreshToken;
-		this.tokenExpiresAt = expiresAt;
-	}
-
-	setRemotePath(remotePath: string): void {
-		const next = normalizeRemotePath(remotePath);
-		if (next !== this.remotePath) this.knownFolders.clear();
-		this.remotePath = next;
 	}
 
 	/** Lets in-flight requests bail out of retry back-off when the user cancels. */
@@ -128,95 +106,6 @@ export class YandexDiskClient {
 		this.knownFolders.clear();
 	}
 
-	onTokenRefresh(callback: (accessToken: string, refreshToken: string, expiresAt: number) => void): void {
-		this.onTokenRefreshed = callback;
-	}
-
-	getAuthUrl(): string {
-		const params = new URLSearchParams({
-			response_type: "code",
-			client_id: getClientId(),
-			redirect_uri: `${OAUTH_BASE}/verification_code`,
-			force_confirm: "yes",
-		});
-		return `${OAUTH_BASE}/authorize?${params.toString()}`;
-	}
-
-	async exchangeCode(code: string): Promise<YaDiskTokenResponse> {
-		const body = new URLSearchParams({
-			grant_type: "authorization_code",
-			code,
-			client_id: getClientId(),
-			client_secret: getClientSecret(),
-		});
-
-		const resp = await requestUrl({
-			url: `${OAUTH_BASE}/token`,
-			method: "POST",
-			headers: { "Content-Type": "application/x-www-form-urlencoded" },
-			body: body.toString(),
-			throw: false,
-		});
-
-		if (resp.status !== 200) {
-			const err = resp.json as { error_description?: string; error?: string } | undefined;
-			throw new Error(err?.error_description || err?.error || t("error.oauth", { status: resp.status }));
-		}
-
-		const data = resp.json as YaDiskTokenResponse;
-		this.token = data.access_token;
-		this.refreshTokenValue = data.refresh_token;
-		this.tokenExpiresAt = Date.now() + data.expires_in * 1000;
-
-		if (this.onTokenRefreshed) {
-			this.onTokenRefreshed(this.token, this.refreshTokenValue, this.tokenExpiresAt);
-		}
-
-		return data;
-	}
-
-	async refreshAccessToken(): Promise<YaDiskTokenResponse> {
-		if (!this.refreshTokenValue) {
-			throw new Error(t("error.noRefreshToken"));
-		}
-
-		const body = new URLSearchParams({
-			grant_type: "refresh_token",
-			refresh_token: this.refreshTokenValue,
-			client_id: getClientId(),
-			client_secret: getClientSecret(),
-		});
-
-		const resp = await requestUrl({
-			url: `${OAUTH_BASE}/token`,
-			method: "POST",
-			headers: { "Content-Type": "application/x-www-form-urlencoded" },
-			body: body.toString(),
-			throw: false,
-		});
-
-		if (resp.status !== 200) {
-			const err = resp.json as { error_description?: string; error?: string } | undefined;
-			throw new Error(err?.error_description || err?.error || t("error.tokenRefresh", { status: resp.status }));
-		}
-
-		const data = resp.json as YaDiskTokenResponse;
-		this.token = data.access_token;
-		this.refreshTokenValue = data.refresh_token;
-		this.tokenExpiresAt = Date.now() + data.expires_in * 1000;
-
-		if (this.onTokenRefreshed) {
-			this.onTokenRefreshed(this.token, this.refreshTokenValue, this.tokenExpiresAt);
-		}
-
-		return data;
-	}
-
-	private async ensureValidToken(): Promise<void> {
-		if (this.refreshTokenValue && this.tokenExpiresAt > 0 && Date.now() > this.tokenExpiresAt - 5 * 60 * 1000) {
-			await this.refreshAccessToken();
-		}
-	}
 
 	toRemotePath(localPath: string): string {
 		const remote = normalizePath(this.remotePath);
@@ -262,7 +151,6 @@ export class YandexDiskClient {
 	}
 
 	private async request(params: RequestUrlParam, retries = MAX_RETRIES): Promise<RequestUrlResponse> {
-		await this.ensureValidToken();
 
 		const headers: Record<string, string> = {
 			Authorization: `OAuth ${this.token}`,
@@ -289,11 +177,6 @@ export class YandexDiskClient {
 				return response;
 			}
 
-			if (response.status === 401 && this.refreshTokenValue && attempt === 0) {
-				await this.refreshAccessToken();
-				headers["Authorization"] = `OAuth ${this.token}`;
-				continue;
-			}
 
 			if (isRetryableStatus(response.status) && attempt < retries) {
 				if (response.status === 429) {
@@ -540,13 +423,13 @@ export class YandexDiskClient {
 		return creation;
 	}
 
-	async uploadFile(remotePath: string, data: ArrayBuffer): Promise<void> {
+	async uploadFile(remotePath: string, data: ArrayBuffer, overwrite = true): Promise<void> {
 		const parentDir = remotePath.substring(0, remotePath.lastIndexOf("/"));
 		await this.ensureFolderExists(parentDir);
 
 		const params = new URLSearchParams({
 			path: remotePath,
-			overwrite: "true",
+			overwrite: String(overwrite),
 		});
 		const linkResp = await this.request({
 			url: `${API_BASE}/resources/upload?${params.toString()}`,

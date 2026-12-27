@@ -1,4 +1,5 @@
-import { Notice, Plugin, TAbstractFile, TFile, WorkspaceLeaf, setIcon } from "obsidian";
+import { App, Notice, Plugin, TAbstractFile, TFile, WorkspaceLeaf, setIcon } from "obsidian";
+import { PluginSync, defaultGroups, PluginState, PluginRow, Choice } from "./plugin-sync";
 import {
 	YaDiskSyncSettings,
 	DEFAULT_SETTINGS,
@@ -24,7 +25,7 @@ import { registerSyncIcon } from "./icon";
 import { renderRemaining } from "./remaining";
 import { PauseModal, describeBlock, showPauseNotice } from "./pause-modal";
 import { DELETE_GUARD_FLOOR } from "./safety";
-import { debounce, matchesExcludePattern, normalizeRemotePath, resolveWithin } from "./utils";
+import { debounce, resolveWithin } from "./utils";
 
 const DEBOUNCE_DELAY = 5000;
 
@@ -92,6 +93,7 @@ interface SyncPause {
 }
 
 interface PluginData {
+	configSync?: PluginState;
 	/** `autoSyncInterval` is the pre-1.2 field: the interval in whole minutes. */
 	settings?: Partial<YaDiskSyncSettings> & { autoSyncInterval?: number };
 	state?: PersistedSyncState;
@@ -135,9 +137,6 @@ export default class YaDiskSyncPlugin extends Plugin {
 	private pauseNoticeAt = 0;
 	private pauseModal: PauseModal | null = null;
 
-	/** A remote folder entered while a sync was running, applied once it ends. */
-	private pendingRemotePath: string | null = null;
-
 	/** The one error notice on screen; see showError. */
 	private errorNotice: Notice | null = null;
 
@@ -150,41 +149,53 @@ export default class YaDiskSyncPlugin extends Plugin {
 		void this.saveSettings();
 	}, SETTINGS_SAVE_DELAY);
 
+	tokenName = "";
+	hasToken = false;
+	pluginSync!: PluginSync;
+	private pluginError = false;
+
 	async onload(): Promise<void> {
+		const vault = this.app.vault.getName();
+		if (!["Personal", "Cortex", "Cortex-Pilot"].includes(vault)) {
+			new Notice("Cortex Sync · Personal / Cortex / Cortex-Pilot");
+			return;
+		}
+		const pilot = vault === "Cortex-Pilot";
+		if (!pilot) {
+			const enabled = (this.app as App & {plugins?: {enabledPlugins?: Set<string>}}).plugins?.enabledPlugins;
+			if (!enabled || ["yadisk-sync","yandex-disk-sync"].some(id => enabled.has(id))) {
+				new Notice("Cortex Sync · Disable Yandex Disk Sync first / Сначала отключи Yandex Disk Sync");
+				return;
+			}
+		}
+		const remote = pilot ? "/Cortex-Pilot" : "/Cortex";
+		this.tokenName = pilot ? "cortex-pilot-token" : "cortex-token";
 		// One read: both the settings and the snapshots come out of this.
 		const data = (await this.loadData() as unknown) as PluginData | null;
 
-		this.settings = Object.assign({}, DEFAULT_SETTINGS, data?.settings ?? {});
+		this.settings = { ...DEFAULT_SETTINGS };
+		// Only import known preferences, never credentials from an older plugin.
+		for (const key of Object.keys(DEFAULT_SETTINGS)) {
+			if (data?.settings && Object.prototype.hasOwnProperty.call(data.settings, key)) {
+				Object.assign(this.settings, { [key]: Reflect.get(data.settings, key) });
+			}
+		}
+		this.settings.remotePath = remote;
+		this.settings.files = {...DEFAULT_SETTINGS.files,...this.settings.files};
 		this.settings.concurrency = clampConcurrency(this.settings.concurrency);
 		this.settings.deleteConfirmThreshold = clampThreshold(this.settings.deleteConfirmThreshold);
-		// Also repairs a folder saved without its leading slash, which no
-		// listing ever matched.
-		this.settings.remotePath = normalizeRemotePath(this.settings.remotePath || DEFAULT_SETTINGS.remotePath);
-
-		// The interval used to be expressed in minutes.
-		const legacyMinutes = data?.settings?.autoSyncInterval;
-		if (data?.settings?.autoSyncSeconds === undefined && typeof legacyMinutes === "number") {
-			this.settings.autoSyncSeconds = Math.max(0, legacyMinutes) * 60;
-		}
-		delete (this.settings as { autoSyncInterval?: number }).autoSyncInterval;
 		setLanguage(this.settings.language);
 
-		this.client = new YandexDiskClient(
-			this.settings.accessToken,
-			this.settings.remotePath,
-			this.settings.refreshToken,
-			this.settings.tokenExpiresAt,
-		);
-
-		this.client.onTokenRefresh((accessToken, refreshToken, expiresAt) => {
-			this.settings.accessToken = accessToken;
-			this.settings.refreshToken = refreshToken;
-			this.settings.tokenExpiresAt = expiresAt;
-			void this.saveSettings();
-		});
-
+		const token = this.app.secretStorage.getSecret(this.tokenName)?.trim() ?? "";
+		this.hasToken = token.length > 0;
+		this.client = new YandexDiskClient(token, this.settings.remotePath);
+		const previous = data?.settings?.remotePath === remote ? data.configSync : undefined;
+		this.pluginSync = new PluginSync(this.app, this.client, {
+			base: previous?.base ?? {},
+			groups: {...defaultGroups, ...previous?.groups},
+		}, remote);
 		this.stateManager = new SyncStateManager(this.app);
-		if (data) {
+		if (data?.settings?.remotePath === remote) {
 			this.stateManager.loadFromData(data);
 		}
 		// Saved with the snapshots it vouches for, so the first sync after a
@@ -285,8 +296,9 @@ export default class YaDiskSyncPlugin extends Plugin {
 				this.app.vault.on("rename", (file, oldPath) => this.onFileChange(file, "renamed", oldPath)),
 			);
 
-			if (this.settings.syncOnStartup && this.settings.accessToken) {
-				window.setTimeout(() => { void this.runSync(undefined, "auto"); }, 3000);
+			if (this.settings.syncOnStartup && this.hasToken) {
+				const startup = window.setTimeout(() => { void this.runSync(undefined, "auto"); }, 3000);
+				this.register(() => window.clearTimeout(startup));
 			}
 		});
 	}
@@ -322,8 +334,8 @@ export default class YaDiskSyncPlugin extends Plugin {
 	}
 
 	private onFileChange(file: TAbstractFile, kind: LocalChangeKind, oldPath?: string): void {
-		if (!this.settings.accessToken) return;
-		if (matchesExcludePattern(file.path, this.settings.excludePatterns)) return;
+		if (!this.hasToken) return;
+		if (this.stateManager.excludes(file.path, file instanceof TFile ? file.stat.size : 0, this.settings)) return;
 
 		// Every file the sync writes fires the same event a user edit does.
 		// Only our own writes are ignored — an edit made while a sync is
@@ -385,43 +397,14 @@ export default class YaDiskSyncPlugin extends Plugin {
 		const stateData = this.stateManager ? this.stateManager.getDataToSave() : {};
 		await this.saveData({
 			settings: this.settings,
+			configSync: this.pluginSync.state,
 			...stateData,
 		});
-		if (this.client) {
-			this.client.setToken(this.settings.accessToken);
-			this.client.setRemotePath(this.settings.remotePath);
-			this.client.setRefreshToken(this.settings.refreshToken, this.settings.tokenExpiresAt);
-		}
 	}
 
 	/** Debounced write, for settings-tab edits. */
 	queueSaveSettings(): void {
 		this.saveSettingsSoon();
-	}
-
-	/**
-	 * Points syncing at another remote folder. Takes effect between syncs,
-	 * never during one: a run reads the folder once when it starts, and the
-	 * client moving on mid-run would send the rest of its transfers elsewhere.
-	 * Kept out of the settings until then, since every save hands the
-	 * settings' folder to the client.
-	 */
-	applyRemotePath(value: string): void {
-		const next = normalizeRemotePath(value.trim() || DEFAULT_SETTINGS.remotePath);
-		if (this.syncInProgress) {
-			this.pendingRemotePath = next;
-			return;
-		}
-		if (next === normalizeRemotePath(this.settings.remotePath)) return;
-
-		this.settings.remotePath = next;
-		this.client.setRemotePath(next);
-		// Whatever held syncing up concerned the old folder.
-		if (this.pause) {
-			this.leavePause();
-			this.updateStatusBar("idle");
-		}
-		void this.saveSettings();
 	}
 
 	setupAutoSync(): void {
@@ -431,7 +414,7 @@ export default class YaDiskSyncPlugin extends Plugin {
 		}
 
 		this.queue.nextCheckAt = null;
-		if (this.settings.autoSyncSeconds > 0 && this.settings.accessToken) {
+		if (this.settings.autoSyncSeconds > 0 && this.hasToken) {
 			const ms = this.settings.autoSyncSeconds * 1000;
 			this.queue.nextCheckAt = Date.now() + ms;
 			this.autoSyncIntervalId = this.registerInterval(
@@ -465,6 +448,24 @@ export default class YaDiskSyncPlugin extends Plugin {
 		void this.runSync();
 	}
 
+	async reviewPlugins(row?: PluginRow, action?: Choice, key?: string): Promise<void> {
+		if (!this.hasToken || this.syncInProgress || this.pause || !this.app.workspace.layoutReady ||
+			this.settings.syncDirection !== SyncDirection.Bidirectional) throw Error(t("plugins.unavailable"));
+		this.syncInProgress = true;
+		try {
+			if (!await this.vaultStorageAvailable()) throw Error(t("plugins.unavailable"));
+			await this.pluginSync.reconcile(row && action ? {row, action, key} : undefined);
+			await this.saveSettings();
+			this.pluginError = false;
+		} catch (error) {
+			this.pluginError = true;
+			throw error;
+		} finally {
+			this.syncInProgress = false;
+			this.renderStatusBar();
+		}
+	}
+
 	/**
 	 * Decides whether the tick is worth a full sync.
 	 *
@@ -473,7 +474,7 @@ export default class YaDiskSyncPlugin extends Plugin {
 	 * vault costs hundreds and takes longer than the interval itself.
 	 */
 	private async autoSyncTick(): Promise<void> {
-		if (!this.settings.accessToken) return;
+		if (!this.hasToken) return;
 		// A sync on hold would only stop at the same place again; it goes on
 		// from the review. Not even the revision is worth asking for.
 		if (this.pause) {
@@ -501,7 +502,17 @@ export default class YaDiskSyncPlugin extends Plugin {
 			}
 
 			const probe = await this.probeRemote();
-			if (probe === "unchanged") return;
+			if (probe === "unchanged") {
+				if (this.settings.syncDirection === SyncDirection.Bidirectional && !this.syncInProgress) {
+					try {
+						if (this.pluginError || await this.pluginSync.dirty()) await this.reviewPlugins();
+					} catch {
+						this.pluginError = true;
+						this.renderStatusBar();
+					}
+				}
+				return;
+			}
 
 			// With no working probe every tick would be a full scan of both
 			// sides, so fall back to a much slower cadence.
@@ -564,8 +575,8 @@ export default class YaDiskSyncPlugin extends Plugin {
 			return;
 		}
 
-		if (!this.settings.accessToken) {
-			new Notice(t("notice.authorizeFirst"));
+		if (!this.hasToken) {
+			new Notice(t("notice.authorizeFirst",{token:this.tokenName}));
 			return;
 		}
 
@@ -670,6 +681,14 @@ export default class YaDiskSyncPlugin extends Plugin {
 			}
 			this.stateManager.setRevision(this.lastRevision);
 
+			if (complete && (directionOverride ?? this.settings.syncDirection) === SyncDirection.Bidirectional) {
+				try {
+					await this.pluginSync.reconcile();
+					this.pluginError = false;
+				} catch {
+					this.pluginError = true;
+				}
+			}
 			await this.saveSettings();
 			if (this.pause) this.leavePause();
 			if (!complete) {
@@ -695,12 +714,6 @@ export default class YaDiskSyncPlugin extends Plugin {
 			this.currentEngine = null;
 			this.queue.end();
 			this.refreshQueue();
-
-			if (this.pendingRemotePath !== null) {
-				const next = this.pendingRemotePath;
-				this.pendingRemotePath = null;
-				this.applyRemotePath(next);
-			}
 		}
 	}
 
@@ -853,7 +866,8 @@ export default class YaDiskSyncPlugin extends Plugin {
 		// announcing every successful one is just noise.
 		if (trigger !== "manual") return;
 
-		new Notice(moved > 0 ? t("result.complete", { counts }) : t("result.upToDate"));
+		new Notice(this.pluginError || this.pluginSync.pending ? t("plugins.review") :
+			moved > 0 ? t("result.complete", { counts }) : t("result.upToDate"));
 	}
 
 	/** Re-shows the progress indicator after it was dismissed, or the review when on hold. */
@@ -898,7 +912,8 @@ export default class YaDiskSyncPlugin extends Plugin {
 
 		switch (this.statusBarState) {
 			case "idle":
-				el.setText(t("status.synced"));
+				el.setText(this.pluginError || this.pluginSync.pending ? t("plugins.review") :
+					this.pluginSync.reload ? t("plugins.reload") : t("status.synced"));
 				break;
 			case "syncing":
 				if (this.queue.stage === "transferring") {

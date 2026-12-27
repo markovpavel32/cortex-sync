@@ -1,7 +1,7 @@
 {
-	"name": "obsidian-yadisk-sync",
-	"version": "1.6.1",
-	"description": "Obsidian plugin for Yandex Disk synchronization",
+	"name": "cortex-yadisk-sync",
+	"version": "0.3.0",
+	"description": "Cortex Sync pilot for Obsidian and Yandex Disk",
 	"main": "main.js",
 	"scripts": {
 		"dev": "node esbuild.config.mjs",
